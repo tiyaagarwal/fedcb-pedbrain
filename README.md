@@ -1,0 +1,115 @@
+# FedCB-PedBrain
+
+Class-Balance-aware Weighted Aggregation (CBWA) for federated learning on
+pediatric posterior fossa brain tumor MRI, extending:
+
+> Lee, E.H. et al. *An international study presenting a federated learning AI
+> platform for pediatric brain tumors.* Nature Communications 15, 7615 (2024).
+> https://doi.org/10.1038/s41467-024-51172-5
+
+## What this is
+
+The base paper trains a federated model across 19 hospitals to classify and
+segment pediatric brain tumors, and reports that FedProx — the one technique
+they tried for handling class imbalance across sites — did not improve
+results. This project implements and evaluates an alternative: **CBWA**,
+which combines (1) a class-balanced local training loss at each client with
+(2) a server-side aggregation rule that reweights clients by a dampened
+sample-count term *and* their macro-F1 on a held-out set, rather than by
+sample count alone.
+
+## Results (real data, single run per method)
+
+Trained on the actual FLPedBrain-processed release (18 sites, 16 in-network +
+2 external hold-out: AU, TK — TU was not available in the public release).
+50 rounds (20 warm-up on ST+SE, 30 full) per method, on Kaggle T4×2.
+
+| Method  | In-net F1 | In-net Dice | AU F1 | TK F1 |
+|---------|-----------|-------------|-------|-------|
+| FedAvg  | 0.2135    | 0.4743      | 0.1538| 0.0955|
+| FedProx | 0.3437    | 0.5695      | 0.0000| 0.1765|
+| CBWA    | 0.3283    | 0.4794      | 0.0000| 0.1842|
+
+**Both FedProx and CBWA clearly outperform plain FedAvg** on in-network
+validation and on TK (the more diverse external site — 4 classes present).
+CBWA edges out FedProx on TK specifically.
+
+**AU is a genuine anomaly, not a clean win for anyone.** AU contains only
+DIPG cases. Both FedProx and CBWA fail to correctly classify any of them
+(argmax lands on MB instead), while FedAvg gets 2/24 right. A follow-up
+probability-level diagnostic (`scripts/diagnose_external_site.py`) found
+FedProx suppresses the true class's probability mass far more than CBWA does
+(mean P(DIPG) = 0.116 for FedProx vs 0.219 for CBWA vs 0.247 for FedAvg) —
+see [`results/RESULTS.md`](results/RESULTS.md) for the full analysis and the
+mechanistic hypothesis this suggests.
+
+**This is one run per method.** The proposal's own protocol calls for paired
+significance testing across multiple runs; that has not been done here yet.
+Read the numbers above as a first real-data signal, not a final claim.
+
+## Known deviations from the base paper's protocol
+
+Disclosed explicitly rather than buried, since they affect how comparable
+these numbers are to the paper's own Tables 3/4:
+
+- **50 rounds (20 warm-up + 30 full), not 200.** Chosen to fit available free
+  GPU quota. Matches the scale of this proposal's own synthetic
+  proof-of-concept (40 rounds).
+- **No data augmentation.** CPU-bound 3D augmentation was the primary
+  throughput bottleneck; removed equally for all three methods, so the
+  FedAvg/FedProx/CBWA comparison stays fair even though absolute numbers
+  won't match the paper's.
+- **Slimmed decoder** (~47M params vs the paper's ~101M) to fit a 15GB T4.
+  Same architecture shape, narrower channel widths throughout.
+- **Batch size 1**, gradient checkpointing, fp16 autocast — required to fit
+  3D 64×256×256 volumes in memory alongside the above.
+- **NormalControl class is absent** — the public release doesn't include the
+  paper's normal-control cohort, so this is effectively a 4-class problem
+  (EP, DIPG, MB, PA) despite the 5-way output head.
+- **Only 2 of 3 external hold-out sites** (AU, TK) — TU was not in the public
+  HuggingFace release and would need to be requested from the paper's
+  authors directly.
+
+## Repo structure
+
+```
+src/
+  data/         preprocessing pipeline — schema discovery, volume extraction,
+                patient-level splits, class weights (see src/data/*.py)
+  fl_core/      the actual contribution — aggregation.py (FedAvg/FedProx/CBWA)
+                and losses.py (class-balanced loss + masked Dice)
+  train.py      full training script, tested end-to-end on Kaggle T4×2
+scripts/
+  00_probe_one_file.py         inspect dataset schema from one small file
+  preprocess.py                 build canonical per-site volumes + labels
+  build_federation_real.py      patient-level train/val split + class weights
+  diagnose_external_site.py     per-class probability diagnostic (used for AU)
+results/
+  RESULTS.md    full write-up of the run above, including the AU diagnostic
+docs/
+  HANDOFF.md    for anyone picking this up — what's done, what's next
+```
+
+## Running it
+
+Tested and working on Kaggle (GPU T4×2, internet on). Colab free tier's
+~40 min compute-unit limit is not sufficient for a full run — see
+`docs/HANDOFF.md` for the reasoning and Kaggle-specific setup steps.
+
+1. `scripts/00_probe_one_file.py` — confirm the dataset schema before a full
+   9.5GB download
+2. `scripts/preprocess.py` + `scripts/build_federation_real.py` — build
+   `processed/` and `processed/federation.json`
+3. `src/train.py` — runs all three experiments (FedAvg → FedProx → CBWA),
+   checkpoints to disk every 5 rounds, auto-resumes and auto-skips completed
+   experiments on restart
+
+Dataset: [`edhlee/FLPedBrain-processed`](https://huggingface.co/datasets/edhlee/FLPedBrain-processed)
+(gated, requires HuggingFace approval). Base repo:
+[`edhlee/FLPedBrain`](https://github.com/edhlee/FLPedBrain).
+
+## License
+
+MIT — see `LICENSE`. Note this project depends on the FLPedBrain dataset,
+which is separately gated by HuggingFace/the original authors, and on the
+`edhlee/FLPedBrain` repository for the base model architecture.
