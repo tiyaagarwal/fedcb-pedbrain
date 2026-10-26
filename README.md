@@ -18,7 +18,22 @@ which combines (1) a class-balanced local training loss at each client with
 sample-count term *and* their macro-F1 on a held-out set, rather than by
 sample count alone.
 
-## Results (real data, single run per method)
+## Main result – pretrained I3D, 200 rounds (Phase 2)
+
+Base paper's protocol: I3D encoder pretrained on ImageNet + Kinetics (287/287 weights loaded, all 37.9 M
+parameters fine-tuned), 50 warm-up rounds on ST+SE then 150 rounds with all 16 in-network sites, Kaggle T4×2.
+Both arms use the same class-balanced local loss, so **only the aggregation rule differs**.
+
+| Metric | FedAvg (+ class-balanced loss) | CBWA | Change |
+|---|---|---|---|
+| In-network macro-F1 | 0.4408 | 0.5453 | +23.7% |
+| In-network Dice | 0.6608 | 0.7690 | +16.4% |
+| AU (external) F1 | 0.8837 | 0.8837 | tie |
+| TK (external) F1 | 0.4278 | 0.4520 | +5.7% |
+
+Single run per method. Comparison with the reviewed literature: [`results/RESULTS_pretrained200.md`](results/RESULTS_pretrained200.md).
+
+## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 
 Trained on the actual FLPedBrain-processed release (18 sites, 16 in-network +
 2 external hold-out: AU, TK — TU was not available in the public release).
@@ -49,6 +64,9 @@ Read the numbers above as a first real-data signal, not a final claim.
 
 ## Known deviations from the base paper's protocol
 
+(The 50-round and slimmed-decoder points below apply to Phase 1; Phase 2 uses the base paper's
+pretrained encoder and full 200-round protocol.)
+
 Disclosed explicitly rather than buried, since they affect how comparable
 these numbers are to the paper's own Tables 3/4:
 
@@ -78,7 +96,13 @@ src/
                 patient-level splits, class weights (see src/data/*.py)
   fl_core/      the actual contribution — aggregation.py (FedAvg/FedProx/CBWA)
                 and losses.py (class-balanced loss + masked Dice)
-  train.py      full training script, tested end-to-end on Kaggle T4×2
+  train.py      Phase 1 training script (from-scratch model), tested end-to-end on Kaggle T4×2
+  train_pretrained_baselines.py  Phase 2: pretrained I3D, CBWA + published baselines
+                (FedAvg, FedProx, FedSat, FedIIC, centralised, CIIL, IIL), checkpoint/resume
+  demo_inference.py  live demo: predictions + segmentation overlays + CBWA vs FedAvg weights
+tests/
+  test_cbwa.py                  unit tests for the CBWA weighting rule
+  make_mock_federation.py       tiny fake federation for CPU smoke tests of the scripts
 scripts/
   00_probe_one_file.py         inspect dataset schema from one small file
   preprocess.py                 build canonical per-site volumes + labels
@@ -113,3 +137,11 @@ Dataset: [`edhlee/FLPedBrain-processed`](https://huggingface.co/datasets/edhlee/
 MIT — see `LICENSE`. Note this project depends on the FLPedBrain dataset,
 which is separately gated by HuggingFace/the original authors, and on the
 `edhlee/FLPedBrain` repository for the base model architecture.
+
+## Team
+
+Tiya Agarwal (23BCE0033), Abhishek Goyal (23BCT0125), Varsha (23BDS0221) – guide: Dr. Sangeetha S, SCOPE, VIT.
+
+Note: `train_pretrained_baselines.py` and `demo_inference.py` import `PedBrainNetPretrained` from
+`model_pretrained.py`, which currently lives only in the Kaggle notebook's `FLPedBrain/FLPedBrain-PyTorch/src/`.
+Copy it into `src/` to make the repository self-contained.
