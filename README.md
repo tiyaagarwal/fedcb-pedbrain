@@ -56,7 +56,7 @@ CBWA's external segmentation is statistically indistinguishable from the base pa
 
 ## Documents
 
-[`docs/`](docs) holds the Review-3 report, presentation, the IEEE-format conference paper draft and the 12-page journal paper (`CBWA_IEEE_Journal_Paper.pdf`, LaTeX source in [`docs/paper/`](docs/paper)).
+[`docs/`](docs) holds the Review-3 report, presentation, the IEEE-format conference paper draft and the 12-page journal paper (`CBWA_IEEE_Journal_Paper.pdf`, LaTeX source in [`docs/paper/`](docs/paper)). `FedCB_PedBrain_Explained.pdf` is a plain-language guide to the report and slides (source in [`docs/explainer/`](docs/explainer); rebuild with `node docs/explainer/build.js`).
 
 ## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 
