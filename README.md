@@ -52,11 +52,22 @@ same patients and evaluation code:
 CBWA's external segmentation is statistically indistinguishable from the base paper's federated model
 (AU p = 0.10, TK p = 0.30). Whether AU/TK were excluded from the centralised model's training cannot be verified.
 
-**FedProx under the full protocol** (`FEDCB_ONLY=FedProx_pretrained200`, plain cross-entropy as published) finished after a resume from round 60: in-network F1 0.646, Dice 0.717; AU F1 0.933, Dice 0.762; TK F1 0.731, Dice 0.702. It beats CBWA on classification F1 on all three splits and is below it on Dice on all three.
+**FedProx under the full protocol** (as published: plain cross-entropy, μ = 0.01; `FEDCB_ONLY=FedProx_pretrained200`),
+final round 200:
+
+| Metric | FedAvg (+ CB loss) | FedProx | CBWA |
+|---|---|---|---|
+| In-network macro-F1 | 0.441 | **0.646** | 0.545 |
+| In-network Dice | 0.661 | 0.717 | **0.769** |
+| AU F1 / Dice | 0.884 / 0.699 | **0.933** / 0.762 | 0.884 / **0.801** |
+| TK F1 / Dice | 0.428 / 0.623 | **0.731** / 0.702 | 0.452 / **0.759** |
+
+FedProx classifies tumour types best on all three splits; CBWA segments best on all three. FedProx also uses a
+different local loss, so this comparison does not isolate the aggregation rule.
 
 ## Documents
 
-[`docs/`](docs) holds the Review-3 report, presentation, the IEEE-format conference paper draft and the 12-page journal paper (`CBWA_IEEE_Journal_Paper.pdf`, LaTeX source in [`docs/paper/`](docs/paper)). `FedCB_PedBrain_Explained.pdf` is a plain-language guide to the report and slides (source in [`docs/explainer/`](docs/explainer); rebuild with `node docs/explainer/build.js`).
+[`docs/`](docs) holds the Review-3 report, presentation and the 12-page IEEE-format journal paper (`CBWA_IEEE_Journal_Paper.pdf`, LaTeX source in [`docs/paper/`](docs/paper)). `FedCB_PedBrain_Explained.pdf` is a plain-language guide to the report and slides (source in [`docs/explainer/`](docs/explainer); rebuild with `node docs/explainer/build.js`).
 
 ## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 
