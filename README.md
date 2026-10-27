@@ -52,8 +52,7 @@ same patients and evaluation code:
 CBWA's external segmentation is statistically indistinguishable from the base paper's federated model
 (AU p = 0.10, TK p = 0.30). Whether AU/TK were excluded from the centralised model's training cannot be verified.
 
-**FedProx under the full protocol** (`FEDCB_ONLY=FedProx_pretrained200`) was resumed from round 60 on 27 Oct 2026;
-at round 60 it showed in-network F1 0.591, Dice 0.683, AU F1 0.829, TK F1 0.635. Final numbers will be added when it finishes.
+**FedProx under the full protocol** (`FEDCB_ONLY=FedProx_pretrained200`, plain cross-entropy as published) finished after a resume from round 60: in-network F1 0.646, Dice 0.717; AU F1 0.933, Dice 0.762; TK F1 0.731, Dice 0.702. It beats CBWA on classification F1 on all three splits and is below it on Dice on all three.
 
 ## Documents
 

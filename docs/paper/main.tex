@@ -15,7 +15,6 @@
 \graphicspath{{figures/}}
 \newtheorem{proposition}{Proposition}
 \renewcommand{\arraystretch}{1.12}
-\newcommand{\pending}{\textit{running}}
 
 \begin{document}
 
@@ -31,7 +30,7 @@
 \maketitle
 
 \begin{abstract}
-Pediatric posterior fossa tumors are rare, so no single hospital collects enough MRI scans to train a reliable model, and patient data rarely may leave the hospital that acquired them. Federated learning (FL) trains one shared model across hospitals without moving the data, but its standard aggregation rule, FedAvg, weights every hospital by its number of patients. Small hospitals whose case mix differs from that of the large ones therefore have little influence on the shared model. We propose Class-Balance-Aware Weighted Aggregation (CBWA). Each hospital trains with an effective-number class-balanced loss, and the server weights its update by the square root of the hospital's size multiplied by the macro-F1 that the update reaches on the hospital's own validation patients, with a minimum weight and momentum across rounds. We analyse the rule case by case, derive bounds on how far it can move a hospital's influence, and evaluate it on the public FLPedBrain release: 1,091 patients from 18 hospitals, of which 16 train the model and two never take part in training. With an ImageNet- and Kinetics-pretrained I3D encoder trained for joint tumor classification and segmentation over 200 rounds, CBWA raised in-network Dice from 0.661 to 0.769 and external Dice from 0.699 to 0.801 and from 0.623 to 0.759 compared with FedAvg using the same loss. Dice improved at all 16 hospitals (Wilcoxon $p<0.001$). In-network macro-F1 rose from 0.441 to 0.545, but this classification gain was not significant across hospitals ($p=0.53$). Evaluated with the same code on the same external patients, CBWA segmented as well as the reference study's own released federated model. The added cost is one validation pass and one transmitted number per hospital per round.
+Pediatric posterior fossa tumors are rare, so no single hospital collects enough MRI scans to train a reliable model, and patient data rarely may leave the hospital that acquired them. Federated learning (FL) trains one shared model across hospitals without moving the data, but its standard aggregation rule, FedAvg, weights every hospital by its number of patients. Small hospitals whose case mix differs from that of the large ones therefore have little influence on the shared model. We propose Class-Balance-Aware Weighted Aggregation (CBWA). Each hospital trains with an effective-number class-balanced loss, and the server weights its update by the square root of the hospital's size multiplied by the macro-F1 that the update reaches on the hospital's own validation patients, with a minimum weight and momentum across rounds. We analyse the rule case by case, derive bounds on how far it can move a hospital's influence, and evaluate it on the public FLPedBrain release: 1,091 patients from 18 hospitals, of which 16 train the model and two never take part in training. With an ImageNet- and Kinetics-pretrained I3D encoder trained for joint tumor classification and segmentation over 200 rounds, CBWA raised in-network Dice from 0.661 to 0.769 and external Dice from 0.699 to 0.801 and from 0.623 to 0.759 compared with FedAvg using the same loss. Dice improved at all 16 hospitals (Wilcoxon $p<0.001$). In-network macro-F1 rose from 0.441 to 0.545, but this classification gain was not significant across hospitals ($p=0.53$). Evaluated with the same code on the same external patients, CBWA segmented as well as the reference study's own released federated model. The added cost is one validation pass and one transmitted number per hospital per round. FedProx, run as published with plain cross-entropy, had higher classification F1 than CBWA on all three evaluation splits and higher Dice on none of them.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -137,7 +136,7 @@ Fig.~\ref{fig:overview} shows the framework. Sixteen hospitals train locally; th
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.86\textwidth]{fig_overview.png}
+\includegraphics[width=0.8\textwidth]{fig_overview.png}
 \caption{Overview of the CBWA framework. Hospitals send their parameter update $\theta_k$ and validation macro-F1; the server combines the updates with CBWA weights. The external hospitals AU and TK are used only for testing.}\label{fig:overview}
 \end{figure*}
 
@@ -197,7 +196,7 @@ Case & Rule & H1 & H2 & H3 & H4\\
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.86\textwidth]{fig_cases.png}
+\includegraphics[width=0.78\textwidth]{fig_cases.png}
 \caption{Case-wise behaviour of the aggregation rule. (a) Weights of the four-hospital example under Cases 1--6. (b) Case 7: weight of the 2-patient hospital when its validation score alternates between 0 and 1, with and without momentum.}\label{fig:cases}
 \end{figure*}
 
@@ -309,9 +308,9 @@ The whole study ran on Kaggle's free tier, which offers two NVIDIA T4 GPUs, 30 G
 
 \textit{Memory and speed.} With fp16 autocast and batch size 2, peak GPU memory was 6.55~GB of the 15~GB available on each T4, measured before any long run. A full round with all 16 hospitals took about 187~s, so the warm-up and full phases together took about nine hours per method.
 
-\textit{Checkpointing and resumption.} The global model and the metric history are saved every 20 rounds; the CBWA momentum state is not saved, so after a resume it restarts from the first fresh weights. On restart, an experiment resumes from its latest checkpoint, and an experiment whose final results file exists is skipped, so a lost session costs at most 20 rounds. This was exercised for real: during the CBWA run a Kaggle session ended, and the run resumed from its round-120 checkpoint and completed all 200 rounds; the 200-round FedProx run was likewise resumed from round 60 and is still running at the time of writing. A guard refuses to silently retrain a finished nine-hour run whose results file has gone missing.
+\textit{Checkpointing and resumption.} The global model and the metric history are saved every 20 rounds; the CBWA momentum state is not saved, so after a resume it restarts from the first fresh weights. On restart, an experiment resumes from its latest checkpoint, and an experiment whose final results file exists is skipped, so a lost session costs at most 20 rounds. This was exercised for real: during the CBWA run a Kaggle session ended, and the run resumed from its round-120 checkpoint and completed all 200 rounds; the 200-round FedProx run was likewise resumed from its round-60 checkpoint and completed. A guard refuses to silently retrain a finished nine-hour run whose results file has gone missing.
 
-\textit{Further baselines.} Six published methods are implemented in the same pipeline, reusing the model, data, splits and 200-round protocol: FedAvg with plain cross-entropy \cite{mcmahan2017}; FedProx \cite{li2020fedprox}; FedSat \cite{chowdhury2024} with its prediction-sensitive loss and prioritised-class aggregation, each client scoring itself on its own validation split as the method permits; FedIIC \cite{wu2023fediic} with intra- and inter-client contrastive losses and difficulty-aware logit adjustment, keeping the segmentation loss; and the centralised, cyclic incremental and single-pass incremental schemes of Sheller et al.~\cite{sheller2020}. All configurations were run end to end on a synthetic federation before use; the 200-round runs beyond FedAvg and CBWA are queued behind FedProx on the same GPU quota.
+\textit{Further baselines.} Six published methods are implemented in the same pipeline, reusing the model, data, splits and 200-round protocol: FedAvg with plain cross-entropy \cite{mcmahan2017}; FedProx \cite{li2020fedprox}; FedSat \cite{chowdhury2024} with its prediction-sensitive loss and prioritised-class aggregation, each client scoring itself on its own validation split as the method permits; FedIIC \cite{wu2023fediic} with intra- and inter-client contrastive losses and difficulty-aware logit adjustment, keeping the segmentation loss; and the centralised, cyclic incremental and single-pass incremental schemes of Sheller et al.~\cite{sheller2020}. All configurations were run end to end on a synthetic federation before use; 200-round runs of FedAvg, CBWA and FedProx are reported here, and the remaining baselines are queued on the same GPU quota.
 
 \subsection{Verification}
 Table~\ref{tab:tests} lists the checks run before the real experiments. The CBWA unit tests use the four-hospital example of Table~\ref{tab:cases}, extracted directly from the training script so that the tested code is the code that ran.
@@ -348,7 +347,7 @@ Classification is scored by macro-F1 over the tumor types present at a hospital 
 \subsection{Overall performance}
 Table~\ref{tab:main} and Fig.~\ref{fig:final} give the final results. Against FedAvg with the same loss, CBWA improved in-network segmentation by 10.8 Dice points (+16.4\%) and in-network classification by 10.5 F1 points (+23.7\%). The clearest gains were in segmentation on the external hospitals, where Dice rose by 10.2 points on AU and 13.6 points on TK. On AU, where every patient has DIPG, both models reached the same F1; with 24 patients and a single class, macro-F1 can take only a few values, so an exact tie is plausible. On TK, the more varied external hospital, CBWA's F1 was 2.4 points higher.
 
-FedProx under the full 200-round protocol is still running on Kaggle, and its column will be completed when the run finishes. At its round-60 checkpoint -- only ten rounds after all 16 hospitals joined -- it reached in-network F1 0.591 and Dice 0.683, and external F1 0.829 on AU and 0.635 on TK. These intermediate values are reported for transparency only; they are not comparable with the round-200 numbers of the other arms.
+FedProx, run as published with plain cross-entropy, reached in-network F1 0.646 and Dice 0.717, AU F1 0.933 and Dice 0.762, and TK F1 0.731 and Dice 0.702. It exceeded CBWA in classification on the in-network, AU and TK splits, while CBWA kept the higher Dice on every split. Because FedProx uses a different local loss, this comparison mixes the effect of the loss and of the optimisation; it is discussed in Section~\ref{sec:discussion}.
 
 \begin{table}[!t]
 \caption{Final Results After 200 Rounds}\label{tab:main}
@@ -359,12 +358,12 @@ FedProx under the full 200-round protocol is still running on Kaggle, and its co
 Metric & FedAvg & FedProx & CBWA & CBWA vs.\\
  & (+ CB loss) & & (ours) & FedAvg\\
 \midrule
-In-network macro-F1 & 0.441 & \pending & \textbf{0.545} & +23.7\%\\
-In-network Dice & 0.661 & \pending & \textbf{0.769} & +16.4\%\\
-AU macro-F1 & 0.884 & \pending & 0.884 & 0.0\%\\
-AU Dice & 0.699 & \pending & \textbf{0.801} & +14.6\%\\
-TK macro-F1 & 0.428 & \pending & \textbf{0.452} & +5.7\%\\
-TK Dice & 0.623 & \pending & \textbf{0.759} & +21.9\%\\
+In-network macro-F1 & 0.441 & \textbf{0.646} & 0.545 & +23.7\%\\
+In-network Dice & 0.661 & 0.717 & \textbf{0.769} & +16.4\%\\
+AU macro-F1 & 0.884 & \textbf{0.933} & 0.884 & 0.0\%\\
+AU Dice & 0.699 & 0.762 & \textbf{0.801} & +14.6\%\\
+TK macro-F1 & 0.428 & \textbf{0.731} & 0.452 & +5.7\%\\
+TK Dice & 0.623 & 0.702 & \textbf{0.759} & +21.9\%\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -372,7 +371,7 @@ TK Dice & 0.623 & \pending & \textbf{0.759} & +21.9\%\\
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{fig_final_scores.png}
-\caption{Final-round scores of FedAvg and CBWA, both trained with the same class-balanced loss.}\label{fig:final}
+\caption{Final-round scores. FedAvg and CBWA use the same class-balanced loss; FedProx uses plain cross-entropy as published.}\label{fig:final}
 \end{figure}
 
 \subsection{Statistical significance}
@@ -473,6 +472,7 @@ Model & Training data & AU F1 & AU Dice & TK F1 & TK Dice\\
 \midrule
 FedAvg (ours) & 16 hosp., FL & 0.884 & 0.699 & 0.428 & 0.623\\
 CBWA (ours) & 16 hosp., FL & 0.884 & 0.801 & 0.452 & 0.759\\
+FedProx (ours) & 16 hosp., FL & 0.933 & 0.762 & 0.731 & 0.702\\
 Reference FL \cite{lee2024} & 16 hosp. + controls, FL & 0.884 & 0.811 & 0.548 & 0.735\\
 Reference central \cite{lee2024} & Pooled data & 1.000 & 0.937 & 1.000 & 0.936\\
 \bottomrule
@@ -490,7 +490,7 @@ Fig.~\ref{fig:weights} shows the weight each hospital receives from the final CB
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.78\textwidth]{fig_weights.png}
+\includegraphics[width=0.7\textwidth]{fig_weights.png}
 \caption{Aggregation weight per hospital under FedAvg and CBWA, computed from the final model's validation macro-F1 (Eq.~\ref{eq:cbwa} with the floor).}\label{fig:weights}
 \end{figure*}
 
@@ -528,7 +528,7 @@ FL-PedBrain \cite{lee2024} & 19 pediatric hospitals & FL F1 0.856 vs.\ pooled 0.
 \subsection{Preliminary study}
 Before adopting the pretrained encoder, we compared FedAvg, FedProx and CBWA with a 46.8-million-parameter network trained from scratch for 50 rounds (20 warm-up), all with the class-balanced loss (Table~\ref{tab:prelim}, Fig.~\ref{fig:phase1}). To fit a T4, this network used a slimmed decoder with interpolation instead of transposed convolutions, batch size 1 and gradient checkpointing. FedProx and CBWA both clearly beat FedAvg in-network; FedProx led in-network and CBWA led on TK. Fig.~\ref{fig:phase1} shows that the from-scratch models had not converged: in-network Dice was still rising for all three methods at round 50, and in-network F1 fluctuated between 0.20 and 0.35 without a clear trend.
 
-All three methods failed on AU. A probability-level diagnostic (Table~\ref{tab:au}) shows that this hides a real difference: FedProx and CBWA both predicted medulloblastoma for 23 of 24 AU patients, but CBWA kept nearly twice as much probability on the true class as FedProx (mean 0.219 against 0.116), close to FedAvg's 0.247. DIPG is concentrated at a few in-network hospitals -- ST, CG and SE hold 149 of the 217 in-network cases -- and a plausible explanation is that FedProx's proximal term pulls every update towards the global average and so damps the distinctive signal of those hospitals, whereas the class-balanced loss up-weights DIPG before aggregation. This is a hypothesis, not a demonstrated mechanism. Moving to the pretrained encoder and full protocol lifted CBWA's in-network F1 from 0.33 to 0.55 and its AU F1 from 0.00 to 0.88, which is why the main study uses the reference architecture.
+All three methods failed on AU. A probability-level diagnostic (Table~\ref{tab:au}) shows that this hides a real difference: FedProx and CBWA both predicted medulloblastoma for 23 of 24 AU patients, but CBWA kept nearly twice as much probability on the true class as FedProx (mean 0.219 against 0.116), close to FedAvg's 0.247. DIPG is concentrated at a few in-network hospitals -- ST, CG and SE hold 149 of the 217 in-network cases -- and a plausible explanation is that FedProx's proximal term pulls every update towards the global average and so damps the distinctive signal of those hospitals, whereas the class-balanced loss up-weights DIPG before aggregation. This is a hypothesis, not a demonstrated mechanism, and it did not carry over to the pretrained model: there FedProx reached the highest AU F1 of the three methods (0.933). Moving to the pretrained encoder and full protocol lifted CBWA's in-network F1 from 0.33 to 0.55 and its AU F1 from 0.00 to 0.88, which is why the main study uses the reference architecture.
 
 \begin{table}[!t]
 \caption{Preliminary Study (From-Scratch Model, 50 Rounds)}\label{tab:prelim}
@@ -560,12 +560,12 @@ CBWA & MB 23, DIPG 0 & 0.219\\
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.86\textwidth]{fig_phase1_curves.png}
+\includegraphics[width=0.8\textwidth]{fig_phase1_curves.png}
 \caption{Preliminary study (from-scratch model): (a) in-network macro-F1, (b) in-network Dice and (c) TK Dice during training. The dashed line marks the end of the 20 warm-up rounds.}\label{fig:phase1}
 \end{figure*}
 
 \subsection{Cost}
-Table~\ref{tab:cost} summarises the resources. All computation used free resources, so the monetary cost was zero; the two main 200-round runs used most of one week's GPU quota. The cost that CBWA adds over FedAvg is one validation pass per hospital per round -- at most 49 patients at the largest hospital, a small fraction of a local epoch -- and one transmitted scalar.
+Table~\ref{tab:cost} summarises the resources. All computation used free resources, so the monetary cost was zero; each of the three 200-round runs took about nine hours of the 30-hour weekly quota. The cost that CBWA adds over FedAvg is one validation pass per hospital per round -- at most 49 patients at the largest hospital, a small fraction of a local epoch -- and one transmitted scalar.
 
 \begin{table}[!t]
 \caption{Compute and Communication Cost}\label{tab:cost}
@@ -595,14 +595,16 @@ Monetary cost & 0 (free quota, 30 GPU-h/week)\\
 
 \textit{Why not simply up-weight the loss?} The FedAvg arm already uses the class-balanced loss, so the comparison isolates what aggregation adds on top of it. Re-weighting inside a hospital cannot create examples of a class the hospital does not hold, and six hospitals hold no DIPG; only the server can decide how much the hospitals that do hold it should count. This is the gap between Cases 2 and 5.
 
+\textit{CBWA versus FedProx.} FedProx keeps every hospital's update close to the global model and was trained with plain cross-entropy. It had higher classification F1 than CBWA on all three evaluation splits -- in-network 0.646 against 0.545, AU 0.933 against 0.884 and TK 0.731 against 0.452 -- and higher Dice on none of them (in-network 0.717 against 0.769, AU 0.762 against 0.801, TK 0.702 against 0.759). The two methods therefore suit different goals: CBWA for tumor segmentation, FedProx for tumor-type classification. One reading consistent with the per-class results is that the class-balanced loss, which both CBWA and our FedAvg arm use and FedProx does not, costs classification accuracy on the common classes, while the proximal term stabilises the shared classifier. Because the two runs differ in both the local loss and the optimisation, this comparison does not isolate either factor; a FedProx run with the class-balanced loss, and CBWA aggregation combined with a proximal term, are the natural next experiments.
+
 \textit{Privacy and deployment.} CBWA transmits one scalar per round in addition to the model update, computed on data that never leave the hospital. Unlike FedSat it never evaluates one hospital's model on another hospital's data, and unlike FedIIC it shares no class prototypes. The scalar is itself information about the hospital's validation patients; it can be clipped and noised in the same way as the update in a differentially private deployment, and secure aggregation of the parameters remains compatible in principle, because the weights depend only on the scalars and could be returned to the hospitals before they upload their scaled updates.
 
 \textit{Threats to validity.} Each method was trained once, so our tests capture variation across patients and hospitals but not across training runs. The public data lack one external hospital and the normal-control cohort, AU contains a single tumor type, and TK has only 12 patients. No augmentation was used, equally in both arms, so absolute numbers are not comparable with those published in \cite{lee2024}. The contributions of the size term, the performance term, the floor and the momentum have not yet been separated experimentally. The label mapping was inferred from cohort counts rather than documented, although all four ratios agree closely. The reference centralised model's perfect external scores remain unexplained.
 
-\textit{Future work.} Natural extensions are a class-aware score -- for example, weighting each hospital's per-class F1 by how rare that class is in the federation -- to recover the ependymoma loss; repeated runs with several seeds; an ablation of the four components; completing the head-to-head runs of the implemented baselines (FedProx is running, FedSat, FedIIC and the incremental schemes are queued); and a differentially private version of the transmitted score.
+\textit{Future work.} Natural extensions are a class-aware score -- for example, weighting each hospital's per-class F1 by how rare that class is in the federation -- to recover the ependymoma loss; repeated runs with several seeds; an ablation of the four components; combining CBWA aggregation with a proximal term; completing the head-to-head runs of the implemented baselines (FedSat, FedIIC and the incremental schemes are queued); and a differentially private version of the transmitted score.
 
 \section{Conclusion}\label{sec:conclusion}
-CBWA lets a federated server weigh each hospital by the quality of its update as well as by its size, for the cost of one number per hospital per round. A case-wise analysis shows how it generalises FedAvg, how its floor and momentum handle degenerate hospitals, and how far it can move any hospital's influence. On real pediatric brain tumor MRI from 16 hospitals, with the reference study's pretrained model and protocol, CBWA improved segmentation at every hospital and on both external hospitals and matched the reference study's own federated model on external segmentation. Its classification gain is uneven across hospitals and tumor types and needs repeated runs to confirm.
+CBWA lets a federated server weigh each hospital by the quality of its update as well as by its size, for the cost of one number per hospital per round. A case-wise analysis shows how it generalises FedAvg, how its floor and momentum handle degenerate hospitals, and how far it can move any hospital's influence. On real pediatric brain tumor MRI from 16 hospitals, with the reference study's pretrained model and protocol, CBWA improved segmentation at every hospital and on both external hospitals and matched the reference study's own federated model on external segmentation. Its classification gain is uneven across hospitals and tumor types and needs repeated runs to confirm. FedProx, run as published with plain cross-entropy, had higher classification F1 than CBWA on all three evaluation splits and higher Dice on none of them.
 
 \section*{Declarations}
 \textit{Data availability.} The FLPedBrain-processed data are available from the authors of \cite{lee2024} through gated access on Hugging Face (edhlee/FLPedBrain-processed). \textit{Code availability.} The training, evaluation and analysis code is available from the corresponding author on reasonable request. \textit{Acknowledgments.} We thank the FL-PedBrain consortium for releasing the processed data and trained models, and Kaggle for GPU time. \textit{Funding.} This research received no specific grant from any funding agency in the public, commercial or not-for-profit sectors; all computation used the free tier of Kaggle. \textit{Competing interests.} The authors declare no competing interests. \textit{Ethics.} The study used only de-identified, publicly released data obtained under the data provider's access terms; no new patient data were collected and no images were shared outside the approved access channel. \textit{Author contributions.} T.~Agarwal conceived the study and carried out all of the work: methodology, data pre-processing, software, experiments, statistical analysis, visualisation and writing of the manuscript. S.~Sangeetha supervised the project. All authors read and approved the final manuscript.
