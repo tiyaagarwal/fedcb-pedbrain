@@ -852,7 +852,7 @@
     <tbody>
       <tr><td>Patients per hospital, train/validation split, type counts</td><td><code>federation.json</code> and each hospital's <code>meta.json</code>, built from the Hugging Face release</td><td><code>scripts/preprocess.py</code>, <code>scripts/build_federation_real.py</code></td></tr>
       <tr><td>Label mapping 1 = EP … 4 = PA</td><td>Our counts matched to the base paper's totals (EP 210, DIPG 327, MB 596, PA 335)</td><td><code>scripts/preprocess.py</code></td></tr>
-      <tr><td>Phase 2 F1 and Dice (FedAvg, CBWA, FedProx)</td><td>Final evaluation at round 200 on Kaggle</td><td><code>src/train_pretrained_baselines.py</code></td></tr>
+      <tr><td>Phase 2 F1 and Dice (FedAvg, CBWA, FedProx)</td><td>Final evaluation at round 200 on Kaggle; FedProx's final numbers are saved in <code>results/fedprox_pretrained200_final.json</code></td><td><code>src/train_pretrained_baselines.py</code></td></tr>
       <tr><td>External Dice (FedAvg, CBWA), intervals, p-values, per-hospital and per-type results</td><td>Final models re-scored on the same patients (27 Oct 2026)</td><td><code>src/significance_tests.py</code></td></tr>
       <tr><td>Base paper's released models on AU/TK</td><td>Their checkpoints <code>fl_end_weights.pth</code>, <code>cds_end_weights.pth</code></td><td><code>src/authors_models_eval.py</code></td></tr>
       <tr><td>Base paper's published numbers (0.856/0.877, 0.818–0.860, 0.845, 0.818)</td><td>Lee et al. 2024</td><td>–</td></tr>

@@ -7,4 +7,4 @@ python docs/paper/figures/make_figures.py   # regenerates fig_dataset, fig_phase
 cd docs/paper && latexmk -pdf main.tex && cp main.pdf ../CBWA_IEEE_Journal_Paper.pdf
 ```
 
-Table VII includes the final 200-round FedProx results (in-network F1 0.646 / Dice 0.717, AU 0.933 / 0.762, TK 0.731 / 0.702).
+Table VII includes the final 200-round FedProx results (in-network F1 0.646 / Dice 0.717, AU 0.933 / 0.762, TK 0.731 / 0.702), as saved in `results/fedprox_pretrained200_final.json`.
