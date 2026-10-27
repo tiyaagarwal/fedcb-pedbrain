@@ -26,7 +26,7 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .chapter { margin-top: 8mm; padding-top: 5mm; border-top: 1px solid var(--line); }
+  .chapter { margin-top: 6mm; padding-top: 4mm; border-top: 1px solid var(--line); }
   .chapter.newpage { break-before: page; margin-top: 0; padding-top: 0; border-top: none; }
   .cont h2:first-child { margin-top: 5mm; }
   .chapter-num {
@@ -847,12 +847,12 @@
   <!-- ============================================================ 17 -->
   <div class="chapter-num" style="margin-top:6mm">Chapter 17</div>
   <h1>Where every number comes from</h1>
-  <table>
+  <table style="font-size:8pt">
     <thead><tr><th style="width:30%">Number(s)</th><th style="width:38%">Source</th><th>Produced by</th></tr></thead>
     <tbody>
       <tr><td>Patients per hospital, train/validation split, type counts</td><td><code>federation.json</code> and each hospital's <code>meta.json</code>, built from the Hugging Face release</td><td><code>scripts/preprocess.py</code>, <code>scripts/build_federation_real.py</code></td></tr>
       <tr><td>Label mapping 1 = EP … 4 = PA</td><td>Our counts matched to the base paper's totals (EP 210, DIPG 327, MB 596, PA 335)</td><td><code>scripts/preprocess.py</code></td></tr>
-      <tr><td>Phase 2 F1 and Dice (FedAvg, CBWA, FedProx)</td><td>Final evaluation at round 200 on Kaggle; FedProx's final numbers are saved in <code>results/fedprox_pretrained200_final.json</code></td><td><code>src/train_pretrained_baselines.py</code></td></tr>
+      <tr><td>Phase 2 F1 and Dice (FedAvg, CBWA, FedProx)</td><td>Round-200 evaluation on Kaggle; FedProx's in <code>results/fedprox_pretrained200_final.json</code></td><td><code>src/train_pretrained_baselines.py</code></td></tr>
       <tr><td>External Dice (FedAvg, CBWA), intervals, p-values, per-hospital and per-type results</td><td>Final models re-scored on the same patients (27 Oct 2026)</td><td><code>src/significance_tests.py</code></td></tr>
       <tr><td>Base paper's released models on AU/TK</td><td>Their checkpoints <code>fl_end_weights.pth</code>, <code>cds_end_weights.pth</code></td><td><code>src/authors_models_eval.py</code></td></tr>
       <tr><td>Base paper's published numbers (0.856/0.877, 0.818–0.860, 0.845, 0.818)</td><td>Lee et al. 2024</td><td>–</td></tr>
@@ -872,12 +872,13 @@
 <section class="chapter">
   <div class="chapter-num">Chapter 18</div>
   <h1>Fix before the review</h1>
-  <div class="callout fix"><span class="label">Fix in the slides</span>
+  <div class="callout fix"><span class="label">Fix before the review</span>
     <ol>
       <li><b>Slide 2</b> still shows the sample approval mail and the note "Replace the sample below with your guide's Review-3 approval mail (incl. Turnitin plagiarism % and AI score &lt; 25%), then delete this note." Insert the real mail and delete the note.</li>
       <li><b>Slide 12</b> says "same model, data, class-balanced loss and seed". Training was not seeded; only the data split was. Change "seed" to "data split".</li>
       <li><b>Slide 15 speaker notes</b> still say "FedProx is running on Kaggle". It has finished; update the notes.</li>
       <li><b>Slides 8 and 19</b> describe the outcome as a conference paper "in preparation". If you will present the 12-page journal version, make the wording match.</li>
+      <li><b>Repository only:</b> <code>results/RESULTS.md</code> says DIPG is held by only three in-network hospitals (ST, PH, TM). TM has none, and ten hospitals hold DIPG. The report and slides do not repeat this.</li>
     </ol>
   </div>
   <div class="callout careful"><span class="label">Be ready to explain</span>
@@ -889,9 +890,6 @@
       <li>That the "normal" output exists but no normal scans are in the data.</li>
       <li>How sure the label mapping is (PA vs DIPG is the weakest point).</li>
     </ul>
-  </div>
-  <div class="callout plain"><span class="label">Repository note (not in the report or slides)</span>
-    <p><code>results/RESULTS.md</code> says DIPG is held by only three in-network hospitals (ST, PH, TM). That is wrong: TM has no DIPG, and ten in-network hospitals hold DIPG. The report and slides do not repeat this error.</p>
   </div>
 </section>
 
