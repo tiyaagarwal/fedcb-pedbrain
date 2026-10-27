@@ -33,6 +33,32 @@ Both arms use the same class-balanced local loss, so **only the aggregation rule
 
 Single run per method. Comparison with the reviewed literature: [`results/RESULTS_pretrained200.md`](results/RESULTS_pretrained200.md).
 
+**External segmentation (Dice, final weights):** AU 0.699 → 0.801, TK 0.623 → 0.759 (FedAvg → CBWA).
+
+**Paired significance tests on the same patients** ([`src/significance_tests.py`](src/significance_tests.py)):
+CBWA's Dice is higher at all 16 in-network hospitals (Wilcoxon p < 0.001), for 206/215 in-network and 34/36
+external patients. The classification gain is **not** significant across hospitals (F1 higher at 7/16, p = 0.53;
+132 vs 134 of 215 patients correct). Full numbers: [`results/SIGNIFICANCE_and_DATASET.md`](results/SIGNIFICANCE_and_DATASET.md).
+
+**Like-for-like test against the base paper's own released models** ([`src/authors_models_eval.py`](src/authors_models_eval.py)),
+same patients and evaluation code:
+
+| Model | AU F1 | AU Dice | TK F1 | TK Dice |
+|---|---|---|---|---|
+| CBWA (ours) | 0.884 | 0.801 | 0.452 | 0.759 |
+| Base paper, released FL model | 0.884 | 0.811 | 0.548 | 0.735 |
+| Base paper, released centralised model | 1.000 | 0.937 | 1.000 | 0.936 |
+
+CBWA's external segmentation is statistically indistinguishable from the base paper's federated model
+(AU p = 0.10, TK p = 0.30). Whether AU/TK were excluded from the centralised model's training cannot be verified.
+
+**FedProx under the full protocol** (`FEDCB_ONLY=FedProx_pretrained200`) was resumed from round 60 on 27 Oct 2026;
+at round 60 it showed in-network F1 0.591, Dice 0.683, AU F1 0.829, TK F1 0.635. Final numbers will be added when it finishes.
+
+## Documents
+
+[`docs/`](docs) holds the Review-3 report, presentation and the IEEE-format conference paper draft.
+
 ## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 
 Trained on the actual FLPedBrain-processed release (18 sites, 16 in-network +

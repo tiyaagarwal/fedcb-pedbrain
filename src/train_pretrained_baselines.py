@@ -513,6 +513,7 @@ def run_experiment(name, n_rounds=200, warmup_rounds=50, local_epochs=1,
             row["site"] = site
 
         for m in models: m.load_state_dict(np2sd(gsd, m.state_dict()))
+        print(f"  round {rnd+1}/{n_rounds} done [{time.time()-t0:.0f}s]", flush=True)
 
         if (rnd+1) % eval_every == 0 or rnd == n_rounds-1:
             print(f"\nRound {rnd+1}/{n_rounds} ({'warmup' if warmup else 'full'}) "
@@ -590,6 +591,8 @@ NOT_RUNNABLE = [
 ]
 
 ALREADY_RAN = {"FedAvg_pretrained200", "CBWA_pretrained200"}
+# FEDCB_ONLY="FedProx_pretrained200" (comma-separated) runs just those experiments
+ONLY = [n for n in os.environ.get("FEDCB_ONLY", "").split(",") if n]
 
 print("\n" + "="*72)
 print("REAL PRETRAINED MODEL -- 200 ROUNDS -- literature baselines vs CBWA")
@@ -598,6 +601,8 @@ print("="*72)
 
 results, sources = {}, {}
 for name, source, cfg in EXPERIMENTS:
+    if ONLY and name not in ONLY:
+        continue
     if name in ALREADY_RAN and not SMOKE and not (OUT_DIR / f"{name}_results.json").exists():
         # /kaggle/working was wiped -- do NOT silently retrain a ~9h run
         print(f"WARNING: {name}_results.json missing from {OUT_DIR}; skipping "
