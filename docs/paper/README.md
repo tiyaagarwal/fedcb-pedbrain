@@ -7,5 +7,4 @@ python docs/paper/figures/make_figures.py   # regenerates fig_dataset, fig_phase
 cd docs/paper && latexmk -pdf main.tex && cp main.pdf ../CBWA_IEEE_Journal_Paper.pdf
 ```
 
-The FedProx column of Table VII reads *running* while the 200-round FedProx run continues on Kaggle;
-replace `\pending` in `main.tex` with its final numbers when `FedProx_pretrained200_results.json` is ready.
+Table VII includes the final 200-round FedProx results (in-network F1 0.646 / Dice 0.717, AU 0.933 / 0.762, TK 0.731 / 0.702).
