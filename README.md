@@ -57,7 +57,7 @@ at round 60 it showed in-network F1 0.591, Dice 0.683, AU F1 0.829, TK F1 0.635.
 
 ## Documents
 
-[`docs/`](docs) holds the Review-3 report, presentation and the IEEE-format conference paper draft.
+[`docs/`](docs) holds the Review-3 report, presentation, the IEEE-format conference paper draft and the 12-page journal paper (`CBWA_IEEE_Journal_Paper.pdf`, LaTeX source in [`docs/paper/`](docs/paper)).
 
 ## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 

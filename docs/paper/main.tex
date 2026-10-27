@@ -1,0 +1,651 @@
+\documentclass[journal,a4paper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\newtheorem{proposition}{Proposition}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\pending}{\textit{running}}
+
+\begin{document}
+
+\title{Class-Balance-Aware Weighted Aggregation for Federated Pediatric Brain Tumor MRI Classification and Segmentation}
+
+\author{Tiya~Agarwal, Abhishek~Goyal, Varsha, and Sangeetha~S$^{*}$%
+\thanks{The authors are with the School of Computer Science and Engineering (SCOPE), Vellore Institute of Technology, Vellore 632014, Tamil Nadu, India (e-mail: tiya.agarwal2023@vit.ac.in; abhishek.goyal2023@vit.ac.in; varsha.2023@vitstudent.ac.in; s.sangeetha@vit.ac.in).}%
+\thanks{$^{*}$Corresponding author: Sangeetha S (s.sangeetha@vit.ac.in).}}
+
+\markboth{Class-Balance-Aware Weighted Aggregation for Federated Pediatric Brain Tumor MRI}%
+{Agarwal \MakeLowercase{\textit{et al.}}: Class-Balance-Aware Weighted Aggregation}
+
+\maketitle
+
+\begin{abstract}
+Pediatric posterior fossa tumors are rare, so no single hospital collects enough MRI scans to train a reliable model, and patient data rarely may leave the hospital that acquired them. Federated learning (FL) trains one shared model across hospitals without moving the data, but its standard aggregation rule, FedAvg, weights every hospital by its number of patients. Small hospitals whose case mix differs from that of the large ones therefore have little influence on the shared model. We propose Class-Balance-Aware Weighted Aggregation (CBWA). Each hospital trains with an effective-number class-balanced loss, and the server weights its update by the square root of the hospital's size multiplied by the macro-F1 that the update reaches on the hospital's own validation patients, with a minimum weight and momentum across rounds. We analyse the rule case by case, derive bounds on how far it can move a hospital's influence, and evaluate it on the public FLPedBrain release: 1,091 patients from 18 hospitals, of which 16 train the model and two never take part in training. With an ImageNet- and Kinetics-pretrained I3D encoder trained for joint tumor classification and segmentation over 200 rounds, CBWA raised in-network Dice from 0.661 to 0.769 and external Dice from 0.699 to 0.801 and from 0.623 to 0.759 compared with FedAvg using the same loss. Dice improved at all 16 hospitals (Wilcoxon $p<0.001$). In-network macro-F1 rose from 0.441 to 0.545, but this classification gain was not significant across hospitals ($p=0.53$). Evaluated with the same code on the same external patients, CBWA segmented as well as the reference study's own released federated model. The added cost is one validation pass and one transmitted number per hospital per round.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Federated learning, class imbalance, model aggregation, pediatric brain tumor, MRI segmentation, medical image classification.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{B}{rain} tumors are the most common solid tumors of childhood, and many of them arise in the posterior fossa. Four types dominate there: ependymoma (EP), diffuse intrinsic pontine glioma (DIPG), medulloblastoma (MB) and pilocytic astrocytoma (PA). They differ in prognosis and treatment, from surgery alone for many PA cases to radiotherapy for DIPG, so the tumor type and its extent both matter, and both are first assessed on MRI. Deep networks can learn to classify and outline such tumors \cite{cicek2016,menze2015}, but they need many examples of every type, and each type is rare. Even large children's hospitals see few new cases of each type a year, and models trained on adult gliomas transfer poorly to children \cite{kazerooni2024}.
+
+Pooling scans from many hospitals would solve the shortage, but patient images are protected by privacy law and data-governance agreements and usually cannot leave the hospital that acquired them \cite{kaissis2020,rieke2020}. Federated learning (FL) avoids the transfer \cite{mcmahan2017,kairouz2021}. Each hospital trains a copy of a shared model on its own scans and sends only the model parameters to a server, which combines them into a new shared model. Multi-institution studies have shown that FL can approach the accuracy of training on pooled data for brain tumor segmentation \cite{sheller2020,pati2022} and for clinical outcome prediction \cite{dayan2021}.
+
+Lee et al.~\cite{lee2024} brought FL to pediatric brain tumors with FL-PedBrain, a federation of 19 hospitals in seven countries that trained one network for both tumor classification and segmentation. Their federated model came close to a centrally trained one. The study also identified a problem it left open: hospitals differ not only in how many patients they have but in which tumor types they see. In the public release of the data, three of the 16 training hospitals hold only medulloblastoma, six hold no DIPG and five no ependymoma, and the largest hospital has 197 training patients while the smallest has one. FedProx \cite{li2020fedprox}, the remedy the authors tried, brought no improvement.
+
+The standard aggregation rule, FedAvg \cite{mcmahan2017}, weights each hospital's update by its number of patients. Under the imbalance described above this has two consequences. The two largest hospitals together hold 40\% of the training data and decide the direction of every round, and a small hospital that sees mainly a rarer tumor type receives a weight of one or two percent, however useful its update is. This paper asks whether the server should weigh each hospital by how good its update is, and not only by how much data produced it. We address three research questions:
+\begin{itemize}
+\item \textbf{RQ1.} Does performance-aware aggregation improve classification and segmentation over size-weighted aggregation when the local loss is the same?
+\item \textbf{RQ2.} Do the gains carry over to hospitals that never took part in training?
+\item \textbf{RQ3.} How does the rule behave in the edge cases of a real federation -- a tiny hospital, a hospital whose validation score is zero, and a score that changes sharply from round to round?
+\end{itemize}
+Our contributions are as follows:
+\begin{itemize}
+\item CBWA, an aggregation rule that weights each hospital by the square root of its size times the validation macro-F1 of its update, with a weight floor and momentum, combined with an effective-number class-balanced local loss \cite{cui2019}. It needs one extra number per hospital per round and no exchange of data, features or models between hospitals.
+\item A case-wise analysis of the rule (Section~\ref{sec:cases}) that shows, with worked numbers, how it differs from size-only weighting, class-balanced loss alone and proximal regularisation, how its floor and momentum handle degenerate hospitals, and how far it can move any hospital's influence (Section~\ref{sec:props}).
+\item A controlled evaluation on real pediatric multi-hospital MRI with the reference study's pretrained architecture and 200-round protocol, including paired statistical tests, per-hospital and per-class analyses, and a like-for-like comparison with the reference study's own released models on two external hospitals.
+\item A complete, checkpointed training pipeline that runs the reference protocol on free cloud GPUs, together with implementations of six further published baselines in the same pipeline.
+\end{itemize}
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} describes the method and its analysis. Section~\ref{sec:setup} gives the experimental setup and implementation, and Section~\ref{sec:results} the results, followed by the discussion in Section~\ref{sec:discussion} and the conclusion in Section~\ref{sec:conclusion}.
+
+\section{Literature Review}\label{sec:related}
+\subsection{Federated optimisation under heterogeneity}
+FedAvg \cite{mcmahan2017} lets each client run several local steps and averages the resulting models in proportion to their sample counts; on non-identically distributed (non-IID) data it needed 2.8 to 95 times fewer communication rounds than federated SGD. Later work showed that non-IID data lowers its accuracy, sometimes sharply \cite{zhao2018,hsu2019}. Several methods change how clients train or how updates are combined. FedProx \cite{li2020fedprox} adds a proximal term that keeps local models close to the global one, SCAFFOLD \cite{karimireddy2020} corrects client drift with control variates, FedNova \cite{wang2020fednova} normalises updates for unequal amounts of local work, FedBN \cite{li2021fedbn} keeps batch-normalisation layers local for feature shift, and MOON \cite{li2021moon} aligns local and global representations with a contrastive term. All of these target drift in general; none asks whether a client's update is useful for the classes it holds.
+
+\subsection{Class imbalance in centralised and federated learning}
+Class imbalance is well studied in centralised deep learning \cite{buda2018,johnson2019}. Common remedies re-weight the loss by inverse class frequency or by the inverse effective number of samples \cite{cui2019}, or focus training on hard examples \cite{lin2017focal}. In FL the imbalance exists at two levels -- inside each client and across clients -- and a recent survey concludes that it remains largely open \cite{zhang2023survey}. Astraea \cite{duan2019} rebalances data through augmentation and client rescheduling, Wang et al.~\cite{wang2021ratio} add a ratio loss driven by a monitor of the global class distribution, and FedLC \cite{zhang2022fedlc} calibrates logits for label skew. FedSat \cite{chowdhury2024} combines a prediction-sensitive loss with prioritised-class aggregation but evaluates every client model on other clients' data, and FedIIC \cite{wu2023fediic} uses intra- and inter-client contrastive learning with difficulty-aware logit adjustment for medical image classification. q-FFL \cite{li2020qffl} re-weights clients by their loss to make performance more uniform across clients, which serves fairness rather than the quality of each update.
+
+\subsection{Federated learning in medical imaging}
+Early work trained models across institutions by passing them from site to site \cite{chang2018}. Li et al.~\cite{li2019} and Sheller et al.~\cite{sheller2020} showed federated brain tumor segmentation on BraTS \cite{menze2015}, the latter reaching 99.4\% of the Dice of pooled training with ten institutions. Roth et al.~\cite{roth2020} deployed FL for breast density classification across real hospitals, Dayan et al.~\cite{dayan2021} predicted outcomes of COVID-19 patients across five continents, and Pati et al.~\cite{pati2022} trained a glioblastoma boundary detector across 71 sites. Reviews \cite{rieke2020,kaissis2020} argue that FL is particularly valuable for rare diseases, where no single institution has enough data.
+
+\subsection{Pediatric brain tumor analysis}
+The BraTS-PEDs challenge \cite{kazerooni2024} showed that models trained on adult gliomas fail on pediatric tumor sub-regions, motivating pediatric-specific data. FL-PedBrain \cite{lee2024} is the largest federated study of pediatric posterior fossa tumors: an Inception-based 3D network \cite{carreira2017} trained jointly for classification and segmentation across 19 hospitals reached a classification F1 of 0.856 against 0.877 for central training, and external segmentation Dice between 0.818 and 0.860. Table~\ref{tab:lit} summarises the reviewed methods.
+
+\begin{table*}[!t]
+\caption{Summary of the Reviewed Literature}\label{tab:lit}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lp{3.6cm}p{2.9cm}p{1.5cm}p{2.9cm}p{3.5cm}@{}}
+\toprule
+Work & Approach & Data / task & Imbalance-aware & Extra cost per round & Limitation for this problem\\
+\midrule
+FedAvg \cite{mcmahan2017} & Size-weighted model averaging & MNIST, CIFAR-10, text & No & none & Large clients dominate\\
+FedProx \cite{li2020fedprox} & Proximal term in local loss & FEMNIST, Shakespeare & No & proximal term & Weights unchanged; no gain in \cite{lee2024}\\
+SCAFFOLD \cite{karimireddy2020} & Control variates for drift & EMNIST & No & 2$\times$ communication & Doubles communication\\
+FedNova \cite{wang2020fednova} & Normalised local updates & CIFAR-10 & No & none & Targets unequal local work\\
+CB loss \cite{cui2019} & Effective-number class weights & Long-tailed CIFAR, iNat & Within client & none & Centralised only\\
+Ratio loss \cite{wang2021ratio} & Class-distribution monitor & MNIST, CIFAR-10 & Yes & auxiliary data at server & Server needs auxiliary data\\
+FedLC \cite{zhang2022fedlc} & Logit calibration & CIFAR-10/100 & Label skew & none & Classification only\\
+FedSat \cite{chowdhury2024} & Prioritised-class aggregation & CIFAR-10/100 & Yes & cross-client evaluation & Models cross hospital boundaries\\
+FedIIC \cite{wu2023fediic} & Contrastive learning + logit adjustment & ISIC 2019, ICH & Yes & 2nd forward pass, prototypes & Classification only\\
+q-FFL \cite{li2020qffl} & Loss-based client re-weighting & Vision, text & Fairness & none & Not class-aware\\
+Sheller et al.~\cite{sheller2020} & FL vs.\ pooled training & BraTS, 10 sites & No & none & Segmentation only, adults\\
+FL-PedBrain \cite{lee2024} & FedAvg, pretrained I3D & 19 pediatric hospitals & No & none & Imbalance left open\\
+\textbf{CBWA (ours)} & $\sqrt{n}\times$ own-validation F1 & FLPedBrain, cls + seg & Yes & 1 validation pass + 1 scalar & --\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Research gap}
+No reviewed method combines imbalance-aware aggregation with joint classification and segmentation on real pediatric multi-hospital data with external validation. Methods that do address cross-client imbalance either need information that crosses hospital boundaries (other clients' data, global class statistics or shared features) or handle classification only. The reference pediatric study names the problem but offers no remedy beyond FedProx.
+
+\section{Methodology}\label{sec:method}
+\subsection{Problem formulation}
+Let $K$ hospitals each hold $n_k$ labelled 3D MRI volumes with tumor masks, with skewed and often incomplete tumor-type distributions. In communication round $t$ the server sends the global parameters $\theta^t$; hospital $k$ trains them on its own data into $\theta_k$ and returns them, and the server forms
+\begin{equation}
+\theta^{t+1}=\sum_k w_k\,\theta_k,\qquad \sum_k w_k=1.\label{eq:agg}
+\end{equation}
+The aggregation weights $w_k$ decide how much each hospital shapes the shared model. FedAvg sets $w_k=n_k/\sum_j n_j$. The question studied here is how to choose $w_k$ when hospitals differ in both size and case mix. Table~\ref{tab:notation} lists the notation.
+
+\begin{table}[!t]
+\caption{Notation and CBWA Settings}\label{tab:notation}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lp{4.3cm}l@{}}
+\toprule
+Symbol & Meaning & Value\\
+\midrule
+$K$ & Participating hospitals & 16 (2 in warm-up)\\
+$n_k$ & Training patients at hospital $k$ & 1--197\\
+$F_k$ & Validation macro-F1 of hospital $k$'s update & $[0,1]$\\
+$\alpha$ & Size-dampening exponent & 0.5\\
+$\gamma$ & Performance exponent & 1\\
+$\varepsilon$ & Smoothing constant added to $F_k$ & 0.05\\
+$w_{\min}$ & Weight floor per hospital & 0.01\\
+$m$ & Momentum on weights across rounds & 0.7\\
+$\lambda$ & Weight of the Dice loss & 0.5\\
+$\beta$ & Effective-number parameter & 0.99\\
+$\mu$ & FedProx proximal coefficient & 0.01\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Framework overview}
+Fig.~\ref{fig:overview} shows the framework. Sixteen hospitals train locally; the server receives one update and one validation score from each and returns the combined model. Two external hospitals never send updates, so they cannot influence the model they are used to test. Training follows the reference protocol \cite{lee2024}: 50 warm-up rounds with the two largest hospitals, combined by FedAvg, then 150 rounds with all 16 hospitals and the rule under study. The warm-up lets the two largest and most varied hospitals adapt the video-pretrained encoder to brain MRI before the smaller hospitals, whose updates are noisier, join.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_overview.png}
+\caption{Overview of the CBWA framework. Hospitals send their parameter update $\theta_k$ and validation macro-F1; the server combines the updates with CBWA weights. The external hospitals AU and TK are used only for testing.}\label{fig:overview}
+\end{figure*}
+
+\subsection{Local training objective}
+Each hospital minimises a joint loss over the predicted tumor type $\hat y$ and the predicted mask $\hat s$,
+\begin{equation}
+\mathcal{L}=\mathrm{CE}_{a}(\hat y,y)+\lambda\cdot\mathrm{Dice}(\hat s,s),\qquad \lambda=0.5,\label{eq:loss}
+\end{equation}
+where $\mathrm{CE}_a$ is cross-entropy with the hospital's own class weights and the soft Dice term \cite{milletari2016} is computed only on tumor-bearing scans. Following Cui et al.~\cite{cui2019}, the weight of class $c$ is the inverse of its effective number of samples,
+\begin{equation}
+a_c\propto\frac{1-\beta}{1-\beta^{N_c}},\qquad \beta=0.99,\label{eq:cb}
+\end{equation}
+where $N_c$ is the number of training patients of class $c$ at that hospital; the weights are normalised to a mean of one over the classes present. A hospital with 72 MB and 31 EP patients therefore weights each EP patient about twice as heavily as each MB patient. The loss is computed locally from local labels, so it needs no information from other hospitals.
+
+\subsection{Aggregation: a case-wise analysis}\label{sec:cases}
+We now build the aggregation rule step by step. Each case keeps what the previous one does well and fixes one weakness. Table~\ref{tab:cases} and Fig.~\ref{fig:cases} use a four-hospital example with 246, 40, 10 and 2 patients, the extremes of the real federation; all numbers come from the implementation used in the experiments.
+
+\textit{Case 1 -- Size-only weighting (FedAvg).} With $w_k=n_k/\sum_j n_j$, the largest hospital receives 0.826 of the weight and the smallest 0.007. Influence grows linearly with size, so the federation effectively learns the case mix of its largest members. A hospital that holds mostly a rare type is outvoted in every round, however good its update is.
+
+\textit{Case 2 -- Class-balanced local loss with size-only weighting.} Re-weighting the loss (Eq.~\ref{eq:cb}) makes each hospital pay more attention to its own rare classes, but the server weights are unchanged (Table~\ref{tab:cases}, same row as Case 1). Imbalance within hospitals is addressed; imbalance between hospitals is not. This is the FedAvg baseline of our main experiment.
+
+\textit{Case 3 -- Proximal regularisation (FedProx).} FedProx adds $(\mu/2)\lVert\theta-\theta^t\rVert^2$ to the local loss \cite{li2020fedprox}. It limits how far a local model drifts in one round, which helps when local optima disagree, but it neither changes the weights nor knows anything about classes. The reference study found no improvement from it \cite{lee2024}.
+
+\textit{Case 4 -- Dampened size.} Raising the size to a power $\alpha<1$ compresses the advantage of large hospitals. With $\alpha=0.5$ and equal scores, the weights become 0.590, 0.238, 0.119, 0.053: the 246-patient hospital still leads, but the 123-fold size ratio becomes an 11-fold weight ratio. This alone is blind to quality -- a large hospital with a poor update still dominates.
+
+\textit{Case 5 -- Dampened size $\times$ validation score (CBWA core).} After local training, hospital $k$ scores its updated model on its own validation patients and sends the macro-F1 $F_k$. The server computes
+\begin{equation}
+\hat w_k=n_k^{\alpha}\,(F_k+\varepsilon)^{\gamma},\qquad q_k=\hat w_k\Big/\sum_j\hat w_j,\label{eq:cbwa}
+\end{equation}
+with $\alpha=0.5$, $\gamma=1$ and $\varepsilon=0.05$. Macro-F1 averages over the classes present, so an update that also handles a hospital's rarer types scores higher than one that only gets the common type right. With scores 0.40, 0.60, 0.80 and 0.90 the weights become 0.464, 0.270, 0.177, 0.088: the small hospitals with good updates gain influence and the large hospital with a mediocre update loses it. Because each score is computed on the hospital's own patients, no data or predictions cross hospital boundaries.
+
+\textit{Case 6 -- A hospital whose score is zero (weight floor).} A single-class hospital with three validation patients can easily score $F_k=0$ in some round. The constant $\varepsilon$ keeps its raw weight above zero, and a floor $w_{\min}=0.01$ guarantees it a minimum say: any $q_k$ below the floor is raised to it and the deficit is taken from the other hospitals in proportion to their excess above the floor. In the example, the 2-patient hospital with $F=0$ would receive 0.005; the floor lifts it to 0.010 (Table~\ref{tab:cases}).
+
+\textit{Case 7 -- A score that changes sharply between rounds (momentum).} Small validation sets make $F_k$ noisy; a hospital with two validation patients jumps between 0 and 1. The weights are therefore smoothed across rounds,
+\begin{equation}
+w_k^{(t)}\propto m\cdot w_k^{(t-1)}+(1-m)\cdot q_k,\qquad m=0.7,\label{eq:mom}
+\end{equation}
+and renormalised. Fig.~\ref{fig:cases}b shows the effect: without momentum the small hospital's weight swings between 0.010 and 0.097 from round to round; with $m=0.7$ it stays between about 0.05 and 0.08. Setting $\alpha=1$, $\gamma=0$, $w_{\min}=0$ and $m=0$ recovers FedAvg exactly, so CBWA is a strict generalisation of it.
+
+\begin{table}[!t]
+\caption{Aggregation Weights of a Four-Hospital Example Under Each Case}\label{tab:cases}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}cp{2.75cm}cccc@{}}
+\toprule
+Case & Rule & H1 & H2 & H3 & H4\\
+ & & ($n$=246) & ($n$=40) & ($n$=10) & ($n$=2)\\
+\midrule
+1--3 & Size only (FedAvg, CB loss, FedProx) & 0.826 & 0.134 & 0.034 & 0.007\\
+4 & Dampened size, equal scores & 0.590 & 0.238 & 0.119 & 0.053\\
+5 & Dampened size $\times(F+\varepsilon)$ & 0.464 & 0.270 & 0.177 & 0.088\\
+6 & Case 5 with $F_4=0$ and floor & 0.504 & 0.294 & 0.192 & 0.010\\
+\bottomrule
+\multicolumn{6}{@{}p{\columnwidth}@{}}{\scriptsize Case 5 uses $F=0.40/0.60/0.80/0.90$; Case 6 uses $F=0.40/0.60/0.80/0$.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_cases.png}
+\caption{Case-wise behaviour of the aggregation rule. (a) Weights of the four-hospital example under Cases 1--6. (b) Case 7: weight of the 2-patient hospital when its validation score alternates between 0 and 1, with and without momentum.}\label{fig:cases}
+\end{figure*}
+
+\subsection{Properties of the rule}\label{sec:props}
+The cases above can be summarised in three properties that hold for any federation, not only for the example. They bound how far CBWA can move a hospital away from its size-based influence, which matters in a medical federation where no hospital should be silenced or allowed to take over because of one validation score.
+
+\begin{proposition}[Bounded re-weighting]\label{prop:bound}
+Before the floor and momentum, the ratio of the weights of two hospitals $i$ and $j$ is
+\begin{equation}
+\frac{q_i}{q_j}=\Big(\frac{n_i}{n_j}\Big)^{\alpha}\Big(\frac{F_i+\varepsilon}{F_j+\varepsilon}\Big)^{\gamma},
+\end{equation}
+and since $F_k\in[0,1]$ the performance factor lies in $[(\varepsilon/(1+\varepsilon))^{\gamma},((1+\varepsilon)/\varepsilon)^{\gamma}]$.
+\end{proposition}
+\noindent With $\varepsilon=0.05$ and $\gamma=1$ the validation score can change a hospital's weight relative to another by at most a factor of 21 in either direction, whatever its value. The size term alone, with $\alpha=0.5$, compresses the 197-to-1 range of the real federation to about 14 to 1.
+
+\begin{proposition}[Guaranteed participation]
+If $K\,w_{\min}<1$, the floor step returns a distribution in which every hospital has weight at least $w_{\min}$. The momentum step (Eq.~\ref{eq:mom}) is a convex combination of two such distributions, so the floor is preserved.
+\end{proposition}
+\noindent With $K=16$ and $w_{\min}=0.01$ the floor reserves at most 16\% of the total weight, and in practice it was active for a single hospital (Section~\ref{sec:redistribution}).
+
+\begin{proposition}[Damped response]
+Let $q^{(t)}$ change by $\Delta$ between two rounds while $w^{(t-1)}$ is fixed. Then, before renormalisation, $w^{(t)}$ changes by $(1-m)\Delta$; a one-round jump in a hospital's score moves its weight by at most 30\% of the jump, and the effect of a single noisy round decays geometrically as $m^{s}$ after $s$ further rounds.
+\end{proposition}
+\noindent All three follow directly from Eqs.~\eqref{eq:cbwa}--\eqref{eq:mom}. A useful summary statistic is the \emph{effective number of participating hospitals}, $K_{\mathrm{eff}}=1/\sum_k w_k^2$, which equals $K$ for uniform weights and 1 when a single hospital takes all the weight. We report it for the real federation in Section~\ref{sec:redistribution}.
+
+\subsection{Algorithm and cost}
+Algorithm~\ref{alg:cbwa} summarises one CBWA round. Compared with FedAvg, each hospital runs one extra pass over its validation patients and transmits one extra scalar, against roughly 150~MB of parameters (37.9 million 32-bit values) -- an increase of less than one part in ten million. The server's extra work is $O(K)$ arithmetic on scalars, negligible next to averaging the parameters. The score does reveal how well the shared model fits a hospital's validation patients; deployments that treat this as sensitive can add calibrated noise to it, which we have not studied here.
+
+\begin{algorithm}[!t]
+\caption{One CBWA Communication Round}\label{alg:cbwa}
+\footnotesize
+\begin{algorithmic}[1]
+\Require global model $\theta^t$, previous weights $w^{(t-1)}$, hospitals $k=1,\dots,K$
+\ForAll{hospitals $k$ \textbf{in parallel}}
+\State $\theta_k\gets$ train $\theta^t$ for one local epoch with $\mathcal{L}$ (Eq.~\ref{eq:loss})
+\State $F_k\gets$ macro-F1 of $\theta_k$ on the hospital's validation patients
+\State send $(\theta_k,n_k,F_k)$ to the server
+\EndFor
+\State $q_k\gets n_k^{\alpha}(F_k+\varepsilon)^{\gamma}$, normalised (Eq.~\ref{eq:cbwa})
+\State raise any $q_k<w_{\min}$ to $w_{\min}$; take the deficit from the others pro rata
+\State $w^{(t)}\gets m\,w^{(t-1)}+(1-m)\,q$, renormalised (Eq.~\ref{eq:mom})
+\State $\theta^{t+1}\gets\sum_k w_k^{(t)}\theta_k$; send $\theta^{t+1}$ to all hospitals
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Setup}\label{sec:setup}
+\subsection{Dataset}
+We use the FLPedBrain-processed release of the reference study \cite{lee2024}, obtained through gated access on Hugging Face. It provides, for 18 hospitals, one MRI volume per patient resampled to $64\times256\times256$ voxels, a tumor mask and a tumor-type label -- 1,091 patients in total. The release does not document its integer labels; we mapped them to EP, DIPG, MB and PA by matching each class's patient count with the cohort totals published in \cite{lee2024}. All four ratios between our counts and the published totals fell between 0.73 and 0.75, and the resulting ordering matched the one used consistently in the reference study's tables, so the mapping is unambiguous. Sixteen hospitals take part in training and are split into training and validation sets at the patient level (840 and 215 patients), so no patient appears on both sides. Two hospitals are held out entirely: AU (The Children's Hospital at Westmead, Sydney; 24 patients, all DIPG) and TK (Tepecik Health Sciences, Izmir; 12 patients, four types). The reference study also used a third external hospital and a normal-control cohort; neither is in the public release. Table~\ref{tab:data} lists the data and Fig.~\ref{fig:dataset} shows the case mix of every hospital.
+
+Fig.~\ref{fig:dataset}b makes the imbalance concrete. Medulloblastoma accounts for 41\% of all patients and ependymoma for 14\%. DU, BO and KC hold only medulloblastoma, TO holds almost no PA, CG is dominated by DIPG, and CH and TM hold mostly PA. Each hospital therefore sees a different slice of the problem, and the slices of the smallest hospitals are the most unusual.
+
+\begin{table}[!t]
+\caption{Patients per Hospital and Tumor Type}\label{tab:data}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.1pt}
+\begin{tabular}{@{}lcccccc|lcccccc@{}}
+\toprule
+Hosp. & Tr. & Val. & EP & DIPG & MB & PA & Hosp. & Tr. & Val. & EP & DIPG & MB & PA\\
+\midrule
+ST & 197 & 49 & 31 & 59 & 72 & 84 & DY & 16 & 5 & 3 & 3 & 10 & 5\\
+SE & 144 & 36 & 31 & 36 & 78 & 35 & NY & 15 & 4 & 4 & 8 & 7 & 0\\
+CG & 90 & 22 & 7 & 54 & 44 & 7 & DU & 14 & 4 & 0 & 0 & 18 & 0\\
+UT & 77 & 19 & 13 & 15 & 31 & 37 & BO & 11 & 3 & 0 & 0 & 14 & 0\\
+IN & 70 & 18 & 4 & 13 & 45 & 26 & CH & 7 & 3 & 0 & 4 & 2 & 4\\
+CP & 58 & 14 & 17 & 0 & 33 & 22 & TM & 7 & 2 & 0 & 0 & 3 & 6\\
+TO & 54 & 15 & 18 & 0 & 48 & 3 & KC & 1 & 1 & 0 & 0 & 2 & 0\\
+GO & 47 & 11 & 16 & 12 & 20 & 10 & AU$^\dagger$ & -- & 24 & 0 & 24 & 0 & 0\\
+PH & 32 & 9 & 8 & 13 & 13 & 7 & TK$^\dagger$ & -- & 12 & 2 & 1 & 7 & 2\\
+\midrule
+\multicolumn{14}{@{}p{0.97\columnwidth}@{}}{Total 1,091 patients: EP 154, DIPG 242, MB 447, PA 248. $^\dagger$External, test only.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_dataset.png}
+\caption{Composition of the federation. (a) Patients per tumor type at each hospital, ordered by size; (b) the same as fractions, showing each hospital's case mix. The dashed line separates the external hospitals.}\label{fig:dataset}
+\end{figure}
+
+\subsection{Model}
+Following \cite{lee2024}, an InceptionI3D encoder initialised with weights pretrained on ImageNet and Kinetics \cite{carreira2017} (all 287 pretrained tensors loaded) feeds a five-stage transposed-convolution decoder with skip connections, which outputs the tumor mask, and a linear classifier on pooled encoder features, which outputs the tumor type. All 37,928,054 parameters are fine-tuned. The classifier keeps the reference model's five outputs, including one for normal controls; that class never occurs in the public data and a prediction of it counts as an error. The reference study's released checkpoints were used only for the comparison of Section~\ref{sec:refmodels}, never to initialise our models.
+
+\subsection{Training protocol and compared methods}
+Table~\ref{tab:settings} lists the settings. The main comparison is between FedAvg and CBWA with the same class-balanced loss, so any difference comes from the aggregation rule (Cases 2 and 5). FedProx is run in its published form (Case 3). We also evaluate the two models released by the reference study \cite{lee2024}, one federated and one centrally trained, with our code on the same external patients; both checkpoints loaded into our model definition without a missing or unexpected tensor (374 of 374).
+
+\begin{table*}[!t]
+\caption{Experimental Settings}\label{tab:settings}
+\centering\footnotesize
+\begin{tabular}{@{}lp{13.2cm}@{}}
+\toprule
+Setting & Value\\
+\midrule
+Rounds & 200: rounds 1--50 warm-up on ST and SE (FedAvg), rounds 51--200 all 16 hospitals\\
+Local training & 1 epoch per round; Adam, learning rate $10^{-4}$; batch size 2; fp16 mixed precision with gradient scaling; no data augmentation\\
+CBWA & $\alpha=0.5$, $\gamma=1$, $\varepsilon=0.05$, $w_{\min}=0.01$, $m=0.7$; class-balanced loss $\beta=0.99$, $\lambda=0.5$\\
+FedAvg baseline & Same class-balanced loss, model, data and schedule -- only the aggregation differs\\
+FedProx baseline & $\mu=0.01$ with plain cross-entropy + Dice, as in \cite{li2020fedprox,lee2024}\\
+Hardware & Two NVIDIA T4 GPUs (16 GB), two hospitals trained in parallel; about 3 min per round\\
+Model selection & Model after round 200; external hospitals never used for selection or tuning\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Implementation and compute}
+The whole study ran on Kaggle's free tier, which offers two NVIDIA T4 GPUs, 30 GPU-hours per week and interactive sessions of at most nine hours that end after a period of inactivity. Three engineering choices made a 200-round, 37.9-million-parameter federation fit these limits.
+
+\textit{Parallel local training.} In each round the participating hospitals are split between the two GPUs, each of which holds its own copy of the model and trains its half of the hospitals one after another; the server step then averages all returned parameters on the CPU in 64-bit precision. Data are memory-mapped from each hospital's own folder, so the process training hospital $k$ never reads another hospital's scans -- the same boundary that a real deployment enforces by physical separation.
+
+\textit{Memory and speed.} With fp16 autocast and batch size 2, peak GPU memory was 6.55~GB of the 15~GB available on each T4, measured before any long run. A full round with all 16 hospitals took about 187~s, so the warm-up and full phases together took about nine hours per method.
+
+\textit{Checkpointing and resumption.} The global model and the metric history are saved every 20 rounds; the CBWA momentum state is not saved, so after a resume it restarts from the first fresh weights. On restart, an experiment resumes from its latest checkpoint, and an experiment whose final results file exists is skipped, so a lost session costs at most 20 rounds. This was exercised for real: during the CBWA run a Kaggle session ended, and the run resumed from its round-120 checkpoint and completed all 200 rounds; the 200-round FedProx run was likewise resumed from round 60 and is still running at the time of writing. A guard refuses to silently retrain a finished nine-hour run whose results file has gone missing.
+
+\textit{Further baselines.} Six published methods are implemented in the same pipeline, reusing the model, data, splits and 200-round protocol: FedAvg with plain cross-entropy \cite{mcmahan2017}; FedProx \cite{li2020fedprox}; FedSat \cite{chowdhury2024} with its prediction-sensitive loss and prioritised-class aggregation, each client scoring itself on its own validation split as the method permits; FedIIC \cite{wu2023fediic} with intra- and inter-client contrastive losses and difficulty-aware logit adjustment, keeping the segmentation loss; and the centralised, cyclic incremental and single-pass incremental schemes of Sheller et al.~\cite{sheller2020}. All configurations were run end to end on a synthetic federation before use; the 200-round runs beyond FedAvg and CBWA are queued behind FedProx on the same GPU quota.
+
+\subsection{Verification}
+Table~\ref{tab:tests} lists the checks run before the real experiments. The CBWA unit tests use the four-hospital example of Table~\ref{tab:cases}, extracted directly from the training script so that the tested code is the code that ran.
+
+\begin{table}[!t]
+\caption{Verification of the Pipeline}\label{tab:tests}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{5.2cm}l@{}}
+\toprule
+Check & Result\\
+\midrule
+Schema probe on one 17 MB file before the 9.5 GB download & pass\\
+Label mapping vs.\ published cohort totals & ratios 0.73--0.75\\
+Patient-level split: no patient in train and val & pass\\
+CBWA weights form a distribution & pass\\
+Equal F1: largest hospital below, smallest above FedAvg & pass\\
+Higher $F_k$ gives higher $w_k$ & pass\\
+$F_k=0$ still receives the floor 0.01 & pass\\
+Momentum equals $0.7\,w^{(t-1)}+0.3\,q$ exactly & pass\\
+Aggregate equals weighted parameter average & pass\\
+FedProx gradient equals $\mu(\theta-\theta^t)$ & pass\\
+All 9 configurations on a mock federation, then skip & pass\\
+Memory at batch size 2 & 6.55 GB / 15 GB\\
+Resume after a real session loss & round 120 $\to$ 200\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation metrics and statistics}
+Classification is scored by macro-F1 over the tumor types present at a hospital and segmentation by the Dice coefficient of the thresholded mask (probability $>0.5$) on tumor-bearing scans. In-network scores average the 16 validation splits, so each hospital counts equally regardless of size. Each method was trained once, so we compare final models on identical patients: 95\% bootstrap intervals for each difference with 2,000 resamples of patients within each hospital \cite{efron1993}, the Wilcoxon signed-rank test \cite{wilcoxon1945} across hospitals and across patients, and McNemar's test \cite{mcnemar1947} on correct versus wrong tumor type. Worst-class F1 at an external hospital is computed but not interpreted for TK, whose rarest class has a single patient.
+
+\section{Results}\label{sec:results}
+\subsection{Overall performance}
+Table~\ref{tab:main} and Fig.~\ref{fig:final} give the final results. Against FedAvg with the same loss, CBWA improved in-network segmentation by 10.8 Dice points (+16.4\%) and in-network classification by 10.5 F1 points (+23.7\%). The clearest gains were in segmentation on the external hospitals, where Dice rose by 10.2 points on AU and 13.6 points on TK. On AU, where every patient has DIPG, both models reached the same F1; with 24 patients and a single class, macro-F1 can take only a few values, so an exact tie is plausible. On TK, the more varied external hospital, CBWA's F1 was 2.4 points higher.
+
+FedProx under the full 200-round protocol is still running on Kaggle, and its column will be completed when the run finishes. At its round-60 checkpoint -- only ten rounds after all 16 hospitals joined -- it reached in-network F1 0.591 and Dice 0.683, and external F1 0.829 on AU and 0.635 on TK. These intermediate values are reported for transparency only; they are not comparable with the round-200 numbers of the other arms.
+
+\begin{table}[!t]
+\caption{Final Results After 200 Rounds}\label{tab:main}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Metric & FedAvg & FedProx & CBWA & CBWA vs.\\
+ & (+ CB loss) & & (ours) & FedAvg\\
+\midrule
+In-network macro-F1 & 0.441 & \pending & \textbf{0.545} & +23.7\%\\
+In-network Dice & 0.661 & \pending & \textbf{0.769} & +16.4\%\\
+AU macro-F1 & 0.884 & \pending & 0.884 & 0.0\%\\
+AU Dice & 0.699 & \pending & \textbf{0.801} & +14.6\%\\
+TK macro-F1 & 0.428 & \pending & \textbf{0.452} & +5.7\%\\
+TK Dice & 0.623 & \pending & \textbf{0.759} & +21.9\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_final_scores.png}
+\caption{Final-round scores of FedAvg and CBWA, both trained with the same class-balanced loss.}\label{fig:final}
+\end{figure}
+
+\subsection{Statistical significance}
+Table~\ref{tab:sig} separates the two tasks. For segmentation the answer is clear: CBWA's Dice was higher at all 16 in-network hospitals (Wilcoxon $p<0.001$), for 206 of 215 validation patients (mean difference +0.108, $p=9\times10^{-34}$) and for 34 of 36 external patients (+0.113, $p=1\times10^{-7}$), and every Dice interval lies above zero. Classification is different. The in-network F1 interval excludes zero when hospitals are held fixed, but across hospitals CBWA's F1 was higher at seven, lower at eight and equal at one ($p=0.53$). Patient by patient the models were almost equally accurate: 132 against 134 of 215 in-network patients correct (22 right only with CBWA, 24 only with FedAvg; McNemar $p=0.88$) and 24 against 25 of 36 external patients ($p=1.0$). The TK F1 interval is wide because TK has only 12 patients.
+
+\begin{table*}[!t]
+\caption{CBWA Minus FedAvg on the Same Patients, With 95\% Bootstrap Intervals}\label{tab:sig}
+\centering\footnotesize
+\begin{tabular}{@{}lccccp{7.6cm}@{}}
+\toprule
+Metric & CBWA & FedAvg & Difference & 95\% CI & Paired test\\
+\midrule
+In-network F1 & 0.545 & 0.441 & +0.105 & [+0.029, +0.205] & $p=0.53$ (16 hospitals; higher at 7, lower at 8)\\
+In-network Dice & 0.769 & 0.661 & +0.108 & [+0.099, +0.118] & $p<0.001$ (16 hospitals; higher at 16); $p=9\times10^{-34}$ (215 patients)\\
+AU F1 & 0.884 & 0.884 & 0.000 & [$-$0.076, +0.073] & McNemar $p=1.0$ (AU and TK pooled, 36 patients)\\
+AU Dice & 0.801 & 0.699 & +0.102 & [+0.072, +0.125] & $p=1\times10^{-7}$ (AU and TK pooled, 36 patients; higher for 34)\\
+TK F1 & 0.452 & 0.428 & +0.024 & [$-$0.272, +0.205] & (pooled with AU)\\
+TK Dice & 0.759 & 0.623 & +0.136 & [+0.104, +0.182] & (pooled with AU)\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Per-hospital analysis}
+Table~\ref{tab:perhosp} and Fig.~\ref{fig:perhosp} break the results down by hospital. CBWA's Dice was higher at every one of the 16 hospitals, by between 0.04 (CH) and 0.15 (BO, DU). Classification moved in both directions. CBWA's F1 rose at seven hospitals, mostly small ones whose updates it up-weights -- DU (0.400 to 0.857), NY (0.556 to 1.000), DY (0.292 to 0.542) and PH (0.542 to 0.748) -- and fell at eight, including the largest hospitals ST (0.694 to 0.594) and SE (0.817 to 0.752) and the single-class hospital BO, whose three validation patients were all misclassified. Several hospitals have only one to five validation patients, so individual F1 values are coarse.
+
+\begin{table}[!t]
+\caption{Per-Hospital Validation Results ($n$ = Validation Patients)}\label{tab:perhosp}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+Hospital & $n$ & F1 FedAvg & F1 CBWA & Dice FedAvg & Dice CBWA\\
+\midrule
+ST & 49 & 0.694 & 0.594 & 0.692 & \textbf{0.798}\\
+SE & 36 & 0.817 & 0.752 & 0.768 & \textbf{0.901}\\
+CG & 22 & 0.414 & 0.345 & 0.733 & \textbf{0.830}\\
+UT & 19 & 0.654 & 0.497 & 0.740 & \textbf{0.858}\\
+IN & 18 & 0.637 & 0.651 & 0.678 & \textbf{0.780}\\
+TO & 15 & 0.470 & 0.426 & 0.632 & \textbf{0.726}\\
+CP & 14 & 0.460 & 0.384 & 0.598 & \textbf{0.656}\\
+GO & 11 & 0.396 & 0.375 & 0.716 & \textbf{0.831}\\
+PH & 9 & 0.542 & 0.748 & 0.730 & \textbf{0.854}\\
+DY & 5 & 0.292 & 0.542 & 0.475 & \textbf{0.555}\\
+NY & 4 & 0.556 & 1.000 & 0.735 & \textbf{0.874}\\
+DU & 4 & 0.400 & 0.857 & 0.660 & \textbf{0.812}\\
+BO & 3 & 0.500 & 0.000 & 0.697 & \textbf{0.847}\\
+CH & 3 & 0.222 & 0.222 & 0.219 & \textbf{0.258}\\
+TM & 2 & 0.000 & 0.333 & 0.718 & \textbf{0.833}\\
+KC & 1 & 0.000 & 1.000 & 0.780 & \textbf{0.892}\\
+\midrule
+AU (ext.) & 24 & 0.884 & 0.884 & 0.699 & \textbf{0.801}\\
+TK (ext.) & 12 & 0.428 & 0.452 & 0.623 & \textbf{0.759}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_dice_per_hospital.png}
+\caption{Mean Dice per in-network hospital under FedAvg and CBWA, ordered by training-set size. CBWA is higher at every hospital.}\label{fig:perhosp}
+\end{figure}
+
+\subsection{Per-class analysis}
+Table~\ref{tab:perclass} and Fig.~\ref{fig:perclass} show where the classification changes come from. In-network, CBWA correctly classified eight more medulloblastoma patients (59 against 51 of 91) but five fewer ependymoma patients (12 against 17 of 31) and four fewer DIPG patients. Medulloblastoma is spread across many hospitals, including the small single-class ones that CBWA up-weights, whereas most ependymoma patients are at the large hospitals -- ST, SE, TO, CP and GO hold 113 of the 152 in-network cases -- whose weight CBWA lowers. On the external hospitals both models classified DIPG equally (20 of 25) and missed both TK ependymoma patients.
+
+\begin{table}[!t]
+\caption{Per-Class F1 and Correctly Classified Patients}\label{tab:perclass}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Split & Model & EP & DIPG & MB & PA\\
+\midrule
+In-net. & FedAvg & 0.531 (17/31) & 0.779 (37/45) & 0.650 (51/91) & 0.509 (29/48)\\
+In-net. & CBWA & 0.400 (12/31) & 0.759 (33/45) & 0.682 (59/91) & 0.509 (28/48)\\
+Ext. & FedAvg & 0.000 (0/2) & 0.870 (20/25) & 0.545 (3/7) & 0.364 (2/2)\\
+Ext. & CBWA & 0.000 (0/2) & 0.889 (20/25) & 0.400 (2/7) & 0.308 (2/2)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_per_class.png}
+\caption{Per-class F1 of FedAvg and CBWA on (a) the 215 in-network validation patients and (b) the 36 external patients. CBWA gains on medulloblastoma in-network and loses on ependymoma.}\label{fig:perclass}
+\end{figure}
+
+\subsection{Comparison with the reference study's released models}\label{sec:refmodels}
+Table~\ref{tab:ref} and Fig.~\ref{fig:ref} compare our models with the two models released by the reference study, evaluated with our code on the same external patients. The released federated model was trained on the same 16 hospitals plus the normal-control cohort. Against it, CBWA tied on AU F1, was slightly lower on AU Dice (0.801 against 0.811, although CBWA was better for 19 of the 24 patients; $p=0.10$), slightly higher on TK Dice (0.759 against 0.735; $p=0.30$) and lower on TK F1 (0.452 against 0.548). The two federated models therefore segment the external hospitals equally well. Measured this way, the reference federated model also scores below the Dice values published in \cite{lee2024} (0.845 and 0.818), which suggests that evaluation details explain part of the gap between published and reproduced numbers. The released centralised model classified every external patient correctly and reached Dice 0.94 on both hospitals; CBWA's Dice was lower for every external patient against it (AU $p=1\times10^{-7}$, TK $p=5\times10^{-4}$). We cannot tell from the release whether AU and TK were excluded from its training data, so we report this result without interpreting it.
+
+\begin{table}[!t]
+\caption{External Hospitals: Our Models and the Reference Study's Released Models (Same Evaluation Code)}\label{tab:ref}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lp{1.75cm}cccc@{}}
+\toprule
+Model & Training data & AU F1 & AU Dice & TK F1 & TK Dice\\
+\midrule
+FedAvg (ours) & 16 hosp., FL & 0.884 & 0.699 & 0.428 & 0.623\\
+CBWA (ours) & 16 hosp., FL & 0.884 & 0.801 & 0.452 & 0.759\\
+Reference FL \cite{lee2024} & 16 hosp. + controls, FL & 0.884 & 0.811 & 0.548 & 0.735\\
+Reference central \cite{lee2024} & Pooled data & 1.000 & 0.937 & 1.000 & 0.936\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_reference_models.png}
+\caption{External hospitals: our models and the reference study's released models, evaluated with the same code on the same patients.}\label{fig:ref}
+\end{figure}
+
+\subsection{How CBWA redistributes influence}\label{sec:redistribution}
+Fig.~\ref{fig:weights} shows the weight each hospital receives from the final CBWA model's validation scores next to its FedAvg weight. Small hospitals whose updates score well gain the most: NY (15 training patients, F1 1.0) moves from 0.018 to 0.067 and DU (14 patients) from 0.017 to 0.056. The largest hospital, ST, falls from 0.235 to 0.149, and CG, whose validation F1 is only 0.345, from 0.107 to 0.062. BO sits at the floor of 0.010 (Case 6). Taken together, the two largest hospitals' share falls from 40.6\% to 30.8\%, the eight hospitals with 32 or fewer training patients rise from 12.3\% to 29.3\%, and the effective number of participating hospitals $K_{\mathrm{eff}}$ rises from 7.9 to 11.0 of 16. The figure illustrates the rule on the final model; the weights used during training changed from round to round.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig_weights.png}
+\caption{Aggregation weight per hospital under FedAvg and CBWA, computed from the final model's validation macro-F1 (Eq.~\ref{eq:cbwa} with the floor).}\label{fig:weights}
+\end{figure*}
+
+\subsection{Qualitative results}
+Fig.~\ref{fig:qual} shows two external TK patients. For the pilocytic astrocytoma both models chose the right type, but CBWA's mask was closer to the ground truth (Dice 0.869 against 0.724). For the medulloblastoma only CBWA chose the right type (probability 1.00); FedAvg predicted pilocytic astrocytoma. In a demonstration on seven held-out patients -- one of each type from TK, one from AU and two in-network -- CBWA gave the higher Dice for all seven (mean 0.787 against 0.678), while each model classified three of the seven correctly; seven patients only illustrate the models' behaviour, and the evaluation on all patients is the one in Tables~\ref{tab:main}--\ref{tab:perclass}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_qualitative.png}
+\caption{Two external TK patients. Columns: MRI slice, ground truth, CBWA, FedAvg; a green label marks a correct tumor type and a red label a wrong one.}\label{fig:qual}
+\end{figure}
+
+\subsection{Context: results reported by related work}
+Table~\ref{tab:context} lists the gains that related methods report in their own settings. Each uses its own data and metric, so the table is context rather than a ranking. CBWA's gain over its baseline is larger than that reported for the class-balanced loss alone \cite{cui2019} and FedSat's average gain \cite{chowdhury2024}, and lies within FedIIC's range \cite{wu2023fediic}, while CBWA's baseline already includes the loss of \cite{cui2019}.
+
+\begin{table*}[!t]
+\caption{Results Reported by Related Work, Each in Its Own Setting}\label{tab:context}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Data & Reported result & Gain over its baseline\\
+\midrule
+FedAvg \cite{mcmahan2017} & MNIST, CIFAR-10, text & 2.8--95$\times$ fewer rounds than FedSGD & --\\
+FedProx \cite{li2020fedprox} & FEMNIST, Sent140, text & +22 points accuracy (heterogeneous) & +22 points\\
+CB loss \cite{cui2019} & Long-tailed CIFAR-10 & Error 29.64\% $\to$ 25.43\% & $-$14\% relative error\\
+FedSat \cite{chowdhury2024} & CIFAR-10 label skew & Accuracy 84.02\% $\to$ 90.70\% & +8.0\% relative\\
+FedIIC \cite{wu2023fediic} & ISIC 2019, ICH, Real & F1 54.3 $\to$ 78.1 (ISIC) & +9.5\% to +43.7\% relative\\
+Sheller et al.~\cite{sheller2020} & BraTS, 10 institutions & FL Dice 0.857 vs.\ pooled 0.862 & 99.4\% of pooled\\
+FL-PedBrain \cite{lee2024} & 19 pediatric hospitals & FL F1 0.856 vs.\ pooled 0.877 & 97.6\% of pooled\\
+\textbf{CBWA (ours)} & FLPedBrain, 16 + 2 hospitals & F1 0.441 $\to$ 0.545; Dice 0.661 $\to$ 0.769 & +23.7\% F1, +16.4\% Dice\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Preliminary study}
+Before adopting the pretrained encoder, we compared FedAvg, FedProx and CBWA with a 46.8-million-parameter network trained from scratch for 50 rounds (20 warm-up), all with the class-balanced loss (Table~\ref{tab:prelim}, Fig.~\ref{fig:phase1}). To fit a T4, this network used a slimmed decoder with interpolation instead of transposed convolutions, batch size 1 and gradient checkpointing. FedProx and CBWA both clearly beat FedAvg in-network; FedProx led in-network and CBWA led on TK. Fig.~\ref{fig:phase1} shows that the from-scratch models had not converged: in-network Dice was still rising for all three methods at round 50, and in-network F1 fluctuated between 0.20 and 0.35 without a clear trend.
+
+All three methods failed on AU. A probability-level diagnostic (Table~\ref{tab:au}) shows that this hides a real difference: FedProx and CBWA both predicted medulloblastoma for 23 of 24 AU patients, but CBWA kept nearly twice as much probability on the true class as FedProx (mean 0.219 against 0.116), close to FedAvg's 0.247. DIPG is concentrated at a few in-network hospitals -- ST, CG and SE hold 149 of the 217 in-network cases -- and a plausible explanation is that FedProx's proximal term pulls every update towards the global average and so damps the distinctive signal of those hospitals, whereas the class-balanced loss up-weights DIPG before aggregation. This is a hypothesis, not a demonstrated mechanism. Moving to the pretrained encoder and full protocol lifted CBWA's in-network F1 from 0.33 to 0.55 and its AU F1 from 0.00 to 0.88, which is why the main study uses the reference architecture.
+
+\begin{table}[!t]
+\caption{Preliminary Study (From-Scratch Model, 50 Rounds)}\label{tab:prelim}
+\centering\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & In-net F1 & In-net Dice & AU F1 & TK F1\\
+\midrule
+FedAvg & 0.214 & 0.474 & 0.154 & 0.096\\
+FedProx & 0.344 & 0.570 & 0.000 & 0.177\\
+CBWA & 0.328 & 0.479 & 0.000 & 0.184\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{AU Diagnostic in the Preliminary Study: Probability on the True Class (DIPG)}\label{tab:au}
+\centering\footnotesize
+\begin{tabular}{@{}llc@{}}
+\toprule
+Method & Predicted class (argmax, 24 patients) & Mean $P(\mathrm{DIPG})$\\
+\midrule
+FedAvg & MB 13, PA 9, DIPG 2 & 0.247\\
+FedProx & MB 23, DIPG 0 & 0.116\\
+CBWA & MB 23, DIPG 0 & 0.219\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_phase1_curves.png}
+\caption{Preliminary study (from-scratch model): (a) in-network macro-F1, (b) in-network Dice and (c) TK Dice during training. The dashed line marks the end of the 20 warm-up rounds.}\label{fig:phase1}
+\end{figure*}
+
+\subsection{Cost}
+Table~\ref{tab:cost} summarises the resources. All computation used free resources, so the monetary cost was zero; the two main 200-round runs used most of one week's GPU quota. The cost that CBWA adds over FedAvg is one validation pass per hospital per round -- at most 49 patients at the largest hospital, a small fraction of a local epoch -- and one transmitted scalar.
+
+\begin{table}[!t]
+\caption{Compute and Communication Cost}\label{tab:cost}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{4.5cm}@{}}
+\toprule
+Item & Value\\
+\midrule
+Hardware & 2$\times$ NVIDIA T4 (Kaggle free tier)\\
+Time per round (16 hospitals) & about 187 s\\
+Time per 200-round run & about 9 h\\
+Peak GPU memory & 6.55 GB of 15 GB (batch size 2)\\
+Upload per hospital per round & $\approx$150 MB parameters + 1 scalar\\
+Extra cost of CBWA vs.\ FedAvg & 1 validation pass + 1 scalar\\
+Monetary cost & 0 (free quota, 30 GPU-h/week)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}\label{sec:discussion}
+\textit{What the cases explain.} The results line up with the case-wise analysis. Moving from Case 2 (FedAvg with the class-balanced loss) to Case 5 shifts weight from the two largest hospitals to small hospitals with good updates. Every hospital contributes to segmentation whatever tumor types it holds, so this extra variety in anatomy, scanners and tumor appearance helps segmentation everywhere, which is what Fig.~\ref{fig:perhosp} shows. For classification the same shift is a trade-off: it helps the classes that small hospitals hold, such as medulloblastoma, and costs the classes concentrated at the large hospitals, such as ependymoma (Table~\ref{tab:perclass}). This is the main limitation of a single scalar score: it rewards a good update without knowing which classes the rest of the federation still needs.
+
+\textit{Edge cases in practice.} The floor (Case 6) was active in the real federation -- BO, whose validation patients were all misclassified at the end of training, kept a weight of 0.010 instead of dropping towards zero -- and the momentum (Case 7) matters because seven of the 16 hospitals have five or fewer validation patients. Proposition~\ref{prop:bound} also explains why no hospital took over: even KC, with one training patient and a perfect score, reached only 0.017.
+
+\textit{Answering the research questions.} RQ1: with the same loss, CBWA improves segmentation significantly and classification on average, but the classification gain is not significant across hospitals. RQ2: the segmentation gain carries over to both external hospitals, and CBWA matches the reference study's own federated model there. RQ3: the floor and momentum keep tiny, zero-score and noisy hospitals in the federation with a bounded influence, and the effective number of participating hospitals rises from 7.9 to 11.0.
+
+\textit{Why not simply up-weight the loss?} The FedAvg arm already uses the class-balanced loss, so the comparison isolates what aggregation adds on top of it. Re-weighting inside a hospital cannot create examples of a class the hospital does not hold, and six hospitals hold no DIPG; only the server can decide how much the hospitals that do hold it should count. This is the gap between Cases 2 and 5.
+
+\textit{Privacy and deployment.} CBWA transmits one scalar per round in addition to the model update, computed on data that never leave the hospital. Unlike FedSat it never evaluates one hospital's model on another hospital's data, and unlike FedIIC it shares no class prototypes. The scalar is itself information about the hospital's validation patients; it can be clipped and noised in the same way as the update in a differentially private deployment, and secure aggregation of the parameters remains compatible in principle, because the weights depend only on the scalars and could be returned to the hospitals before they upload their scaled updates.
+
+\textit{Threats to validity.} Each method was trained once, so our tests capture variation across patients and hospitals but not across training runs. The public data lack one external hospital and the normal-control cohort, AU contains a single tumor type, and TK has only 12 patients. No augmentation was used, equally in both arms, so absolute numbers are not comparable with those published in \cite{lee2024}. The contributions of the size term, the performance term, the floor and the momentum have not yet been separated experimentally. The label mapping was inferred from cohort counts rather than documented, although all four ratios agree closely. The reference centralised model's perfect external scores remain unexplained.
+
+\textit{Future work.} Natural extensions are a class-aware score -- for example, weighting each hospital's per-class F1 by how rare that class is in the federation -- to recover the ependymoma loss; repeated runs with several seeds; an ablation of the four components; completing the head-to-head runs of the implemented baselines (FedProx is running, FedSat, FedIIC and the incremental schemes are queued); and a differentially private version of the transmitted score.
+
+\section{Conclusion}\label{sec:conclusion}
+CBWA lets a federated server weigh each hospital by the quality of its update as well as by its size, for the cost of one number per hospital per round. A case-wise analysis shows how it generalises FedAvg, how its floor and momentum handle degenerate hospitals, and how far it can move any hospital's influence. On real pediatric brain tumor MRI from 16 hospitals, with the reference study's pretrained model and protocol, CBWA improved segmentation at every hospital and on both external hospitals and matched the reference study's own federated model on external segmentation. Its classification gain is uneven across hospitals and tumor types and needs repeated runs to confirm.
+
+\section*{Declarations}
+\textit{Data availability.} The FLPedBrain-processed data are available from the authors of \cite{lee2024} through gated access on Hugging Face (edhlee/FLPedBrain-processed). \textit{Code availability.} The training, evaluation and analysis code is available from the corresponding author on reasonable request. \textit{Acknowledgments.} We thank the FL-PedBrain consortium for releasing the processed data and trained models, and Kaggle for GPU time. \textit{Funding, competing interests and author contributions:} [to be completed by the authors].
+
+\begin{thebibliography}{37}
+\footnotesize
+\bibitem{cicek2016} \"{O}. \c{C}i\c{c}ek, A. Abdulkadir, S. S. Lienkamp, T. Brox, and O. Ronneberger, ``3D U-Net: Learning dense volumetric segmentation from sparse annotation,'' in \emph{Proc. MICCAI}, 2016.
+\bibitem{menze2015} B. H. Menze \emph{et al.}, ``The multimodal brain tumor image segmentation benchmark (BRATS),'' \emph{IEEE Trans. Med. Imaging}, vol. 34, no. 10, pp. 1993--2024, 2015.
+\bibitem{kazerooni2024} A. F. Kazerooni \emph{et al.}, ``The Brain Tumor Segmentation (BraTS) Challenge 2023: Focus on Pediatrics (CBTN-CONNECT-DIPGR-ASNR-MICCAI BraTS-PEDs),'' arXiv:2305.17033, 2024.
+\bibitem{kaissis2020} G. A. Kaissis, M. R. Makowski, D. R\"{u}ckert, and R. F. Braren, ``Secure, privacy-preserving and federated machine learning in medical imaging,'' \emph{Nat. Mach. Intell.}, vol. 2, pp. 305--311, 2020.
+\bibitem{rieke2020} N. Rieke \emph{et al.}, ``The future of digital health with federated learning,'' \emph{npj Digit. Med.}, vol. 3, Art. no. 119, 2020.
+\bibitem{mcmahan2017} B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. A. y Arcas, ``Communication-efficient learning of deep networks from decentralized data,'' in \emph{Proc. AISTATS}, 2017, pp. 1273--1282.
+\bibitem{kairouz2021} P. Kairouz \emph{et al.}, ``Advances and open problems in federated learning,'' \emph{Found. Trends Mach. Learn.}, vol. 14, no. 1--2, pp. 1--210, 2021.
+\bibitem{sheller2020} M. J. Sheller \emph{et al.}, ``Federated learning in medicine: facilitating multi-institutional collaborations without sharing patient data,'' \emph{Sci. Rep.}, vol. 10, Art. no. 12598, 2020.
+\bibitem{pati2022} S. Pati \emph{et al.}, ``Federated learning enables big data for rare cancer boundary detection,'' \emph{Nat. Commun.}, vol. 13, Art. no. 7346, 2022.
+\bibitem{dayan2021} I. Dayan \emph{et al.}, ``Federated learning for predicting clinical outcomes in patients with COVID-19,'' \emph{Nat. Med.}, vol. 27, pp. 1735--1743, 2021.
+\bibitem{lee2024} E. H. Lee \emph{et al.}, ``An international study presenting a federated learning AI platform for pediatric brain tumors,'' \emph{Nat. Commun.}, vol. 15, Art. no. 7615, 2024, doi: 10.1038/s41467-024-51172-5.
+\bibitem{li2020fedprox} T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith, ``Federated optimization in heterogeneous networks,'' in \emph{Proc. MLSys}, vol. 2, 2020, pp. 429--450.
+\bibitem{cui2019} Y. Cui, M. Jia, T.-Y. Lin, Y. Song, and S. Belongie, ``Class-balanced loss based on effective number of samples,'' in \emph{Proc. IEEE/CVF CVPR}, 2019, pp. 9268--9277.
+\bibitem{zhao2018} Y. Zhao, M. Li, L. Lai, N. Suda, D. Civin, and V. Chandra, ``Federated learning with non-IID data,'' arXiv:1806.00582, 2018.
+\bibitem{hsu2019} T.-M. H. Hsu, H. Qi, and M. Brown, ``Measuring the effects of non-identical data distribution for federated visual classification,'' arXiv:1909.06335, 2019.
+\bibitem{karimireddy2020} S. P. Karimireddy, S. Kale, M. Mohri, S. Reddi, S. Stich, and A. T. Suresh, ``SCAFFOLD: Stochastic controlled averaging for federated learning,'' in \emph{Proc. ICML}, 2020.
+\bibitem{wang2020fednova} J. Wang, Q. Liu, H. Liang, G. Joshi, and H. V. Poor, ``Tackling the objective inconsistency problem in heterogeneous federated optimization,'' in \emph{Proc. NeurIPS}, 2020.
+\bibitem{li2021fedbn} X. Li, M. Jiang, X. Zhang, M. Kamp, and Q. Dou, ``FedBN: Federated learning on non-IID features via local batch normalization,'' in \emph{Proc. ICLR}, 2021.
+\bibitem{li2021moon} Q. Li, B. He, and D. Song, ``Model-contrastive federated learning,'' in \emph{Proc. IEEE/CVF CVPR}, 2021.
+\bibitem{buda2018} M. Buda, A. Maki, and M. A. Mazurowski, ``A systematic study of the class imbalance problem in convolutional neural networks,'' \emph{Neural Netw.}, vol. 106, pp. 249--259, 2018.
+\bibitem{johnson2019} J. M. Johnson and T. M. Khoshgoftaar, ``Survey on deep learning with class imbalance,'' \emph{J. Big Data}, vol. 6, Art. no. 27, 2019.
+\bibitem{lin2017focal} T.-Y. Lin, P. Goyal, R. Girshick, K. He, and P. Doll\'{a}r, ``Focal loss for dense object detection,'' in \emph{Proc. IEEE ICCV}, 2017.
+\bibitem{zhang2023survey} J. Zhang, C. Li, J. Qi, and J. He, ``A survey on class imbalance in federated learning,'' arXiv:2303.11673, 2023.
+\bibitem{duan2019} M. Duan, D. Liu, X. Chen, Y. Tan, J. Ren, L. Qiao, and L. Liang, ``Astraea: Self-balancing federated learning for improving classification accuracy of mobile deep learning applications,'' in \emph{Proc. IEEE ICCD}, 2019.
+\bibitem{wang2021ratio} L. Wang, S. Xu, X. Wang, and Q. Zhu, ``Addressing class imbalance in federated learning,'' in \emph{Proc. AAAI}, 2021.
+\bibitem{zhang2022fedlc} J. Zhang, Z. Li, B. Li, J. Xu, S. Wu, S. Ding, and C. Wu, ``Federated learning with label distribution skew via logits calibration,'' in \emph{Proc. ICML}, 2022.
+\bibitem{chowdhury2024} S. Chowdhury and R. Halder, ``FedSat: A statistical aggregation approach for class imbalanced clients in federated learning,'' arXiv:2407.03862, 2024.
+\bibitem{wu2023fediic} N. Wu, L. Yu, X. Yang, K.-T. Cheng, and Z. Yan, ``FedIIC: Towards robust federated learning for class-imbalanced medical image classification,'' in \emph{Proc. MICCAI}, 2023.
+\bibitem{li2020qffl} T. Li, M. Sanjabi, A. Beirami, and V. Smith, ``Fair resource allocation in federated learning,'' in \emph{Proc. ICLR}, 2020.
+\bibitem{chang2018} K. Chang \emph{et al.}, ``Distributed deep learning networks among institutions for medical imaging,'' \emph{J. Am. Med. Inform. Assoc.}, vol. 25, no. 8, pp. 945--954, 2018.
+\bibitem{li2019} W. Li \emph{et al.}, ``Privacy-preserving federated brain tumour segmentation,'' in \emph{Proc. MLMI (MICCAI Workshop)}, LNCS 11861, 2019, pp. 133--141.
+\bibitem{roth2020} H. R. Roth \emph{et al.}, ``Federated learning for breast density classification: A real-world implementation,'' in \emph{Proc. DART/DCL (MICCAI Workshops)}, LNCS 12444, 2020.
+\bibitem{carreira2017} J. Carreira and A. Zisserman, ``Quo vadis, action recognition? A new model and the Kinetics dataset,'' in \emph{Proc. IEEE CVPR}, 2017, pp. 6299--6308.
+\bibitem{milletari2016} F. Milletari, N. Navab, and S.-A. Ahmadi, ``V-Net: Fully convolutional neural networks for volumetric medical image segmentation,'' in \emph{Proc. 3DV}, 2016.
+\bibitem{efron1993} B. Efron and R. J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
+\bibitem{wilcoxon1945} F. Wilcoxon, ``Individual comparisons by ranking methods,'' \emph{Biometrics Bull.}, vol. 1, no. 6, pp. 80--83, 1945.
+\bibitem{mcnemar1947} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \emph{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947.
+\end{thebibliography}
+
+\end{document}
