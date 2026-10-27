@@ -52,12 +52,22 @@ same patients and evaluation code:
 CBWA's external segmentation is statistically indistinguishable from the base paper's federated model
 (AU p = 0.10, TK p = 0.30). Whether AU/TK were excluded from the centralised model's training cannot be verified.
 
-**FedProx under the full protocol** (`FEDCB_ONLY=FedProx_pretrained200`) was resumed from round 60 on 27 Oct 2026;
-at round 60 it showed in-network F1 0.591, Dice 0.683, AU F1 0.829, TK F1 0.635. Final numbers will be added when it finishes.
+**FedProx under the full protocol** (as published: plain cross-entropy, μ = 0.01; `FEDCB_ONLY=FedProx_pretrained200`),
+final round 200:
+
+| Metric | FedAvg (+ CB loss) | FedProx | CBWA |
+|---|---|---|---|
+| In-network macro-F1 | 0.441 | **0.646** | 0.545 |
+| In-network Dice | 0.661 | 0.717 | **0.769** |
+| AU F1 / Dice | 0.884 / 0.699 | **0.933** / 0.762 | 0.884 / **0.801** |
+| TK F1 / Dice | 0.428 / 0.623 | **0.731** / 0.702 | 0.452 / **0.759** |
+
+FedProx classifies tumour types best on all three splits; CBWA segments best on all three. FedProx also uses a
+different local loss, so this comparison does not isolate the aggregation rule.
 
 ## Documents
 
-[`docs/`](docs) holds the Review-3 report, presentation and the IEEE-format conference paper draft.
+[`docs/`](docs) holds the Review-3 report, presentation and the IEEE-format journal paper draft.
 
 ## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 
