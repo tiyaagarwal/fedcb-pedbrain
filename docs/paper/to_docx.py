@@ -185,7 +185,8 @@ def preprocess(tex, labels):
              "Vellore 632014, Tamil Nadu, India\n\n"
              "tiya.agarwal2023@vit.ac.in; abhishek.goyal2023@vit.ac.in; varsha.2023@vitstudent.ac.in; "
              "s.sangeetha@vit.ac.in\n\n"
-             "*Corresponding author: Sangeetha S (s.sangeetha@vit.ac.in)\n\n" + MARK_TITLE + "\n\n")
+             "*Corresponding author: Sangeetha S (s.sangeetha@vit.ac.in)\n\n"
+             "ORCID: Tiya Agarwal, https://orcid.org/0009-0006-8610-2818\n\n" + MARK_TITLE + "\n\n")
     preamble = "\\documentclass{article}\n\\usepackage{amsmath,amssymb}\n" \
                f"\\title{{{title}}}\n\\author{{{author}}}\n\\begin{{document}}\n\\maketitle\n"
     return preamble + front + body + "\n\\end{document}\n"
