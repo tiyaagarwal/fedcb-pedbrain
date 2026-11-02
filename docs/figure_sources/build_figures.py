@@ -289,7 +289,7 @@ def fig09_qualitative():
             if r == 0:
                 ax.set_title(headers[c], fontsize=8.5)
             if c == 0:
-                ax.set_ylabel(f"Patient {r + 1}\ntrue type: {true}", fontsize=8.5)
+                ax.set_ylabel(f"Patient {r + 1}\ntrue type: {true}\naxial slice {(28, 26)[r]}", fontsize=8.5)
             if c >= 2:
                 model, pred, prob, dsc = preds[c - 2]
                 ok = pred == true

@@ -244,7 +244,7 @@ Algorithm~\ref{alg:cbwa} summarises one CBWA round. Compared with FedAvg, each h
 
 \section{Experimental Setup}\label{sec:setup}
 \subsection{Dataset}
-We use the FLPedBrain-processed release of the reference study \cite{lee2024}, obtained through gated access on Hugging Face. It provides, for 18 hospitals, one MRI volume per patient resampled to $64\times256\times256$ voxels, a tumor mask and a tumor-type label -- 1,091 patients in total. The release does not document its integer labels; we mapped them to EP, DIPG, MB and PA by matching each class's patient count with the cohort totals published in \cite{lee2024}. All four ratios between our counts and the published totals fell between 0.73 and 0.75, and the resulting ordering matched the one used consistently in the reference study's tables, so the mapping is unambiguous. Sixteen hospitals take part in training and are split into training and validation sets at the patient level (840 and 215 patients), so no patient appears on both sides. Two hospitals are held out entirely: AU (The Children's Hospital at Westmead, Sydney; 24 patients, all DIPG) and TK (Tepecik Health Sciences, Izmir; 12 patients, four types). The reference study also used a third external hospital and a normal-control cohort; neither is in the public release. Table~\ref{tab:data} lists the data and Fig.~\ref{fig:dataset} shows the case mix of every hospital.
+We use the FLPedBrain-processed release of the reference study \cite{lee2024,flpedbrain2026}, obtained through gated access on Hugging Face. It provides, for 18 hospitals, one MRI volume per patient resampled to $64\times256\times256$ voxels, a tumor mask and a tumor-type label -- 1,091 patients in total. The release does not document its integer labels; we mapped them to EP, DIPG, MB and PA by matching each class's patient count with the cohort totals published in \cite{lee2024}. All four ratios between our counts and the published totals fell between 0.73 and 0.75, and the resulting ordering matched the one used consistently in the reference study's tables, so the mapping is unambiguous. Sixteen hospitals take part in training and are split into training and validation sets at the patient level (840 and 215 patients), so no patient appears on both sides. Two hospitals are held out entirely: AU (The Children's Hospital at Westmead, Sydney; 24 patients, all DIPG) and TK (Tepecik Health Sciences, Izmir; 12 patients, four types). The reference study also used a third external hospital and a normal-control cohort; neither is in the public release. Table~\ref{tab:data} lists the data and Fig.~\ref{fig:dataset} shows the case mix of every hospital.
 
 Fig.~\ref{fig:dataset}b makes the imbalance concrete. Medulloblastoma accounts for 41\% of all patients and ependymoma for 14\%. DU, BO and KC hold only medulloblastoma, TO holds almost no PA, CG is dominated by DIPG, and CH and TM hold mostly PA. Each hospital therefore sees a different slice of the problem, and the slices of the smallest hospitals are the most unusual.
 
@@ -490,7 +490,7 @@ Fig.~\ref{fig:weights} shows the weight each hospital receives from the final CB
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.7\textwidth]{fig_weights.png}
+\includegraphics[width=0.64\textwidth]{fig_weights.png}
 \caption{Aggregation weight per hospital under FedAvg and CBWA, computed from the final model's validation macro-F1 (Eq.~\ref{eq:cbwa} with the floor).}\label{fig:weights}
 \end{figure*}
 
@@ -500,7 +500,7 @@ Fig.~\ref{fig:qual} shows two external TK patients. For the pilocytic astrocytom
 \begin{figure}[!t]
 \centering
 \includegraphics[width=0.88\columnwidth]{fig_qualitative_labeled.png}
-\caption{Two external TK patients (Patient 1: pilocytic astrocytoma; Patient 2: medulloblastoma). Columns: axial MRI slice, expert tumor outline, CBWA prediction and FedAvg prediction (red overlay: tumor). Each row shows the axial slice with the largest tumor area in the expert outline. Each prediction label states whether the predicted tumor type is correct or wrong; $p$ is the probability of the predicted type.}\label{fig:qual}
+\caption{Two external TK patients (Patient 1: pilocytic astrocytoma; Patient 2: medulloblastoma). Columns: axial MRI slice, expert tumor outline, CBWA prediction and FedAvg prediction (red overlay: tumor). Each row shows the axial slice with the largest tumor area in the expert outline (axial slice 28 of 64 for Patient 1 and 26 of 64 for Patient 2). Each prediction label states whether the predicted tumor type is correct or wrong; $p$ is the probability of the predicted type.}\label{fig:qual}
 \end{figure}
 
 \subsection{Context: results reported by related work}
@@ -552,15 +552,15 @@ CBWA & 0.328 & 0.479 & 0.000 & 0.184\\
 Method & Predicted class (argmax, 24 patients) & Mean $P(\mathrm{DIPG})$\\
 \midrule
 FedAvg & MB 13, PA 9, DIPG 2 & 0.247\\
-FedProx & MB 23, DIPG 0 & 0.116\\
-CBWA & MB 23, DIPG 0 & 0.219\\
+FedProx & MB 23, PA 1, DIPG 0 & 0.116\\
+CBWA & MB 23, PA 1, DIPG 0 & 0.219\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.8\textwidth]{fig_phase1_curves.png}
+\includegraphics[width=0.74\textwidth]{fig_phase1_curves.png}
 \caption{Preliminary study (from-scratch model): (a) in-network macro-F1, (b) in-network Dice and (c) TK macro-F1 during training. The dashed line marks the end of the 20 warm-up rounds.}\label{fig:phase1}
 \end{figure*}
 
@@ -607,9 +607,9 @@ Monetary cost & 0 (free quota, 30 GPU-h/week)\\
 CBWA lets a federated server weigh each hospital by the quality of its update as well as by its size, for the cost of one number per hospital per round. A case-wise analysis shows how it generalises FedAvg, how its floor and momentum handle degenerate hospitals, and how far it can move any hospital's influence. On real pediatric brain tumor MRI from 16 hospitals, with the reference study's pretrained model and protocol, CBWA improved segmentation at every hospital and on both external hospitals and matched the reference study's own federated model on external segmentation. Its classification gain is uneven across hospitals and tumor types and needs repeated runs to confirm. FedProx, run as published with plain cross-entropy, had higher classification F1 than CBWA on all three evaluation splits and higher Dice on none of them.
 
 \section*{Declarations}
-\textit{Data availability.} The FLPedBrain-processed data are available from the authors of \cite{lee2024} through gated access on Hugging Face (edhlee/FLPedBrain-processed). \textit{Code availability.} The training, evaluation and analysis code is available from the corresponding author on reasonable request. \textit{Acknowledgments.} We thank the FL-PedBrain consortium for releasing the processed data and trained models, and Kaggle for GPU time. \textit{Funding.} This research received no specific grant from any funding agency in the public, commercial or not-for-profit sectors; all computation used the free tier of Kaggle. \textit{Competing interests.} The authors declare no competing interests. \textit{Ethics.} The study used only de-identified, publicly released data obtained under the data provider's access terms; no new patient data were collected and no images were shared outside the approved access channel. \textit{Author contributions.} T.~Agarwal conceived the study and carried out all of the work: methodology, data pre-processing, software, experiments, statistical analysis, visualisation and writing of the manuscript. S.~Sangeetha supervised the project. All authors read and approved the final manuscript.
+\textit{Data availability.} The FLPedBrain-processed data are available from the authors of \cite{lee2024} through gated access on Hugging Face \cite{flpedbrain2026}; the raw data are deposited in the Stanford Digital Repository (doi: 10.25740/bf070wx6289). \textit{Code availability.} The training, evaluation and analysis code is available from the corresponding author on reasonable request. \textit{Acknowledgments.} We thank the FL-PedBrain consortium for releasing the processed data and trained models, and Kaggle for GPU time. \textit{Funding.} This research received no specific grant from any funding agency in the public, commercial or not-for-profit sectors; all computation used the free tier of Kaggle. \textit{Competing interests.} The authors declare no competing interests. \textit{Ethics.} The study used only de-identified, publicly released data obtained under the data provider's access terms; no new patient data were collected and no images were shared outside the approved access channel. \textit{Author contributions.} T.~Agarwal conceived the study and carried out all of the work: methodology, data pre-processing, software, experiments, statistical analysis, visualisation and writing of the manuscript. S.~Sangeetha supervised the project. All authors read and approved the final manuscript.
 
-\begin{thebibliography}{37}
+\begin{thebibliography}{38}
 \footnotesize
 \bibitem{cicek2016} \"{O}. \c{C}i\c{c}ek, A. Abdulkadir, S. S. Lienkamp, T. Brox, and O. Ronneberger, ``3D U-Net: Learning dense volumetric segmentation from sparse annotation,'' in \emph{Proc. MICCAI}, 2016.
 \bibitem{menze2015} B. H. Menze \emph{et al.}, ``The multimodal brain tumor image segmentation benchmark (BRATS),'' \emph{IEEE Trans. Med. Imaging}, vol. 34, no. 10, pp. 1993--2024, 2015.
@@ -648,6 +648,7 @@ CBWA lets a federated server weigh each hospital by the quality of its update as
 \bibitem{efron1993} B. Efron and R. J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
 \bibitem{wilcoxon1945} F. Wilcoxon, ``Individual comparisons by ranking methods,'' \emph{Biometrics Bull.}, vol. 1, no. 6, pp. 80--83, 1945.
 \bibitem{mcnemar1947} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \emph{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947.
+\bibitem{flpedbrain2026} E. H. Lee \emph{et al.}, ``FLPedBrain-processed,'' Hugging Face dataset repository, 2026. [Online]. Available: \url{https://huggingface.co/datasets/edhlee/FLPedBrain-processed} (accessed Oct. 27, 2026). Raw data: Stanford Digital Repository, doi: 10.25740/bf070wx6289.
 \end{thebibliography}
 
 \end{document}
