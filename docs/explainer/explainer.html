@@ -527,7 +527,7 @@
   </table>
   <p><b>FedAvg vs CBWA</b> differ only in the merging rule, so it is a clean test of the idea. <b>FedProx vs CBWA</b> differ in two things (loss and merging), so it cannot say which one causes a difference.</p>
   <div class="callout careful"><span class="label">About "same seed"</span>
-    <p>The data split uses a fixed random seed (0), so all methods see the same patients. The training itself does not fix a random seed, and each method ran once. Slide 12 says "same … seed": say "same data split" instead.</p>
+    <p>The data split uses a fixed random seed (0), so all methods see the same patients. The training itself does not fix a random seed, and each method ran once. Slide 12 now says "same data split", which is accurate.</p>
   </div>
 </section>
 
@@ -806,18 +806,18 @@
       <tr><td>4</td><td>Abstract</td><td>Problem, FedAvg's flaw, CBWA, headline numbers (F1 +23.7%, Dice +16.4%, AU tie, TK +5.7%).</td><td>"Are these significant?" Dice yes, F1 no.</td></tr>
       <tr><td>5–6</td><td>Literature review</td><td>Ten papers with objective, method, pros, cons, findings.</td><td>Chapter 12; know FedProx, FedSat, FedIIC, Cui, Lee in one line each.</td></tr>
       <tr><td>7</td><td>Research gap</td><td>FedProx failed in the base paper; FedAvg ignores small hospitals; no within-hospital balancing; imbalance-aware methods never tested on pediatric classification + segmentation.</td><td>"How is CBWA different from FedSat?" FedSat evaluates models on other clients' data; CBWA uses each hospital's own score only.</td></tr>
-      <tr><td>8</td><td>Objectives</td><td>Design CBWA, use the pretrained I3D, test on 16 + 2 hospitals. SDG 3 and 9; TRL 4; outcome: conference paper.</td><td>TRL 4 = "validated in the lab on real retrospective data", not yet in clinical use. Outcome wording vs the 12-page journal version (Chapter 18).</td></tr>
+      <tr><td>8</td><td>Objectives</td><td>Design CBWA, use the pretrained I3D, test on 16 + 2 hospitals. SDG 3 and 9; TRL 4; outcome: journal paper (12-page IEEE format).</td><td>TRL 4 = "validated in the lab on real retrospective data", not yet in clinical use.</td></tr>
       <tr><td>9</td><td>Architecture</td><td>Hospitals → server (CBWA formula) → outside hospitals; 200-round protocol in five steps.</td><td>Explain the formula √n × (F1 + 0.05), floor 1%, momentum 0.7 (Chapter 5).</td></tr>
       <tr><td>10</td><td>Functional requirements</td><td>Pre-process, patient-level split, pluggable rules, evaluation, checkpoint every 20 rounds, demo.</td><td>"Why patient-level split?" To avoid near-duplicate slices of one patient leaking into validation.</td></tr>
       <tr><td>11</td><td>Modules</td><td>Data, model (287/287 pretrained weights, 37.9 M parameters, all fine-tuned), aggregation, orchestration (2 GPUs, fp16), evaluation and demo.</td><td>"Pretrained or fine-tuned?" Both (Chapter 7).</td></tr>
-      <tr><td>12</td><td>Results</td><td>Table and chart: FedAvg, CBWA, FedProx after 200 rounds.</td><td>"Same seed" wording; FedProx's better F1 and its different loss.</td></tr>
+      <tr><td>12</td><td>Results</td><td>Table and chart: FedAvg, CBWA, FedProx after 200 rounds.</td><td>FedProx's better F1 and its different loss.</td></tr>
       <tr><td>13</td><td>Significance</td><td>Paired tests: outlines significant, type not yet.</td><td>Explain bootstrap, Wilcoxon, McNemar simply (Chapter 9).</td></tr>
       <tr><td>14</td><td>Phase 1</td><td>From-scratch study; why Phase 2 uses the pretrained model.</td><td>"Why did AU fail in Phase 1?" No pretraining, only 50 rounds.</td></tr>
-      <tr><td>15</td><td>Related-work numbers</td><td>Each paper's own reported gains next to ours.</td><td>"Not head-to-head." Speaker notes still say FedProx is running.</td></tr>
+      <tr><td>15</td><td>Related-work numbers</td><td>Each paper's own reported gains next to ours.</td><td>"Not head-to-head."</td></tr>
       <tr><td>16</td><td>Capabilities</td><td>Tick-table: CBWA is the only method with all capabilities.</td><td>Be modest: capabilities, not accuracy.</td></tr>
       <tr><td>17</td><td>Demo</td><td>Five steps: load, pick patients, classify, segment, explain weights.</td><td>Know the seven demo patients (Chapter 10).</td></tr>
       <tr><td>18</td><td>Conclusion &amp; future work</td><td>CBWA beat FedAvg on 3 of 4 metrics; on par with the base paper's model on outlines; FedProx better at type, worse at outline.</td><td>Future work: seeds, remaining baselines, ablation, TU and normal controls.</td></tr>
-      <tr><td>19</td><td>Outcome</td><td>Research paper (conference) in preparation; results ready; code private on GitHub.</td><td>Match this to what you will actually submit.</td></tr>
+      <tr><td>19</td><td>Outcome</td><td>Research paper (journal): 12-page IEEE-format manuscript; results ready; code private on GitHub.</td><td>Name the target journal if the guide has confirmed it.</td></tr>
       <tr><td>20</td><td>References</td><td>The 11 references.</td><td>–</td></tr>
     </tbody>
   </table>
@@ -875,10 +875,7 @@
   <div class="callout fix"><span class="label">Fix before the review</span>
     <ol>
       <li><b>Slide 2</b> still shows the sample approval mail and the note "Replace the sample below with your guide's Review-3 approval mail (incl. Turnitin plagiarism % and AI score &lt; 25%), then delete this note." Insert the real mail and delete the note.</li>
-      <li><b>Slide 12</b> says "same model, data, class-balanced loss and seed". Training was not seeded; only the data split was. Change "seed" to "data split".</li>
-      <li><b>Slide 15 speaker notes</b> still say "FedProx is running on Kaggle". It has finished; update the notes.</li>
-      <li><b>Slides 8 and 19</b> describe the outcome as a conference paper "in preparation". If you will present the 12-page journal version, make the wording match.</li>
-      <li><b>Repository only:</b> <code>results/RESULTS.md</code> says DIPG is held by only three in-network hospitals (ST, PH, TM). TM has none, and ten hospitals hold DIPG. The report and slides do not repeat this.</li>
+      <li><b>Already fixed in the deck:</b> slide 12 now says "same data split" instead of "seed"; the slide 15 speaker notes no longer say FedProx is running; slides 8 and 19 now describe a 12-page journal paper. <code>results/RESULTS.md</code> now gives the correct DIPG distribution.</li>
     </ol>
   </div>
   <div class="callout careful"><span class="label">Be ready to explain</span>
