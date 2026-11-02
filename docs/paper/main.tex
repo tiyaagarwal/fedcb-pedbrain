@@ -499,8 +499,8 @@ Fig.~\ref{fig:qual} shows two external TK patients. For the pilocytic astrocytom
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{fig_qualitative.png}
-\caption{Two external TK patients. Columns: MRI slice, ground truth, CBWA, FedAvg; a green label marks a correct tumor type and a red label a wrong one.}\label{fig:qual}
+\includegraphics[width=0.88\columnwidth]{fig_qualitative_labeled.png}
+\caption{Two external TK patients (Patient 1: pilocytic astrocytoma; Patient 2: medulloblastoma). Columns: axial MRI slice, expert tumor outline, CBWA prediction and FedAvg prediction (red overlay: tumor). Each row shows the axial slice with the largest tumor area in the expert outline. Each prediction label states whether the predicted tumor type is correct or wrong; $p$ is the probability of the predicted type.}\label{fig:qual}
 \end{figure}
 
 \subsection{Context: results reported by related work}
@@ -561,7 +561,7 @@ CBWA & MB 23, DIPG 0 & 0.219\\
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.8\textwidth]{fig_phase1_curves.png}
-\caption{Preliminary study (from-scratch model): (a) in-network macro-F1, (b) in-network Dice and (c) TK Dice during training. The dashed line marks the end of the 20 warm-up rounds.}\label{fig:phase1}
+\caption{Preliminary study (from-scratch model): (a) in-network macro-F1, (b) in-network Dice and (c) TK macro-F1 during training. The dashed line marks the end of the 20 warm-up rounds.}\label{fig:phase1}
 \end{figure*}
 
 \subsection{Cost}

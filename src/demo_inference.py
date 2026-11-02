@@ -136,6 +136,43 @@ plt.tight_layout()
 fig.savefig(OUT_DIR / "demo_predictions.png", dpi=130)
 plt.show()
 
+# ── 4b. Paper Fig. 9: the first two TK patients, colour-blind-safe labels ────
+# Correct/wrong is written out (tick/cross + word), not shown by colour alone,
+# patients are numbered instead of using internal IDs, and the axial slice shown
+# (the one with the largest tumour area in the expert mask) is printed for the caption.
+paper_rows = [row for row in rows if row[0] == "TK"][:2]
+fig, axes = plt.subplots(2, 2 + len(models), figsize=(7.2, 4.3))
+headers = ["MRI (axial slice)", "Expert tumor outline"] + \
+          [f"{label.split()[0]} prediction" for label in models]
+print("\n=== Paper Fig. 9 ===")
+for r, (site, idx, kind, vol, mask, true, out) in enumerate(paper_rows):
+    z = int(mask.reshape(mask.shape[0], -1).sum(1).argmax())
+    print(f"Patient {r + 1} = {site} patient {idx}, true {CLASSES[true]}: "
+          f"axial slice {z + 1} of {vol.shape[0]} (0-based index {z})")
+    panels = [None, mask[z]] + [pred[z] for _, (prob, pred) in out.items()]
+    for c, m in enumerate(panels):
+        ax = axes[r, c]
+        ax.imshow(vol[z], cmap="gray")
+        ax.set_xticks([]); ax.set_yticks([])
+        for s in ax.spines.values():
+            s.set_visible(False)
+        if m is not None:
+            ax.imshow(np.ma.masked_where(m == 0, m), cmap="autumn", alpha=0.5)
+        if r == 0:
+            ax.set_title(headers[c], fontsize=8.5)
+        if c == 0:
+            ax.set_ylabel(f"Patient {r + 1}\ntrue type: {CLASSES[true]}\naxial slice {z + 1}", fontsize=8.5)
+        if c >= 2:
+            prob, pred = list(out.values())[c - 2]
+            k = int(prob.argmax())
+            mark = "✓ correct" if k == true else "✗ wrong"
+            ax.set_xlabel(f"{CLASSES[k]} {mark} (p = {prob[k]:.2f})\nDice {dice(pred, mask):.3f}",
+                          fontsize=8, color="#146c2e" if k == true else "#a3221c")
+plt.tight_layout()
+for ext in ("png", "pdf", "svg"):
+    fig.savefig(OUT_DIR / f"fig09_qualitative.{ext}", dpi=300)
+plt.show()
+
 # ── 5. How CBWA re-weights hospitals (one aggregation step, final model) ─────
 def cbwa_weights(ns, f1s, alpha=0.5, gamma=1.0, eps=0.05, floor=0.01):
     """Same rule as the training script's cbwa(), without momentum."""
