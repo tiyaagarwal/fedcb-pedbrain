@@ -63,8 +63,8 @@ plt.close(fig)
 # ---------------------------------------------------------------- Phase 1 training curves
 hist = json.loads((ROOT / "results/kaggle_output/all_results.json").read_text())
 fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.4))
-for ax, key, title in zip(axes, ["in_net_f1", "in_net_dice", "TK_dice"],
-                          ["a  In-network macro-F1", "b  In-network Dice", "c  TK (external) Dice"]):
+for ax, key, title in zip(axes, ["in_net_f1", "in_net_dice", "TK_f1"],
+                          ["a  In-network macro-F1", "b  In-network Dice", "c  TK (external) macro-F1"]):
     for m, col in (("FedAvg", GREY), ("FedProx", ORANGE), ("CBWA", BLUE)):
         pts = [(r["round"], r[key]) for r in hist[m] if key in r]
         ax.plot(*zip(*pts), "-o", ms=3, lw=1.4, color=col, label=m)
