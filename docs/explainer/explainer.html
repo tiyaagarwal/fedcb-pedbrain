@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FedCB-PedBrain Explained</title>
+<style>
+  :root {
+    --ink: #1b1b1f;
+    --muted: #55555c;
+    --navy: #1f2a5a;
+    --line: #d9dbe3;
+    --soft: #f4f6fb;
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: #ffffff; }
+  body {
+    margin: 0;
+    font-family: "Inter", "DejaVu Sans", sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .chapter { margin-top: 6mm; padding-top: 4mm; border-top: 1px solid var(--line); }
+  .chapter.newpage { break-before: page; margin-top: 0; padding-top: 0; border-top: none; }
+  .cont h2:first-child { margin-top: 5mm; }
+  .chapter-num {
+    display: block; font-size: 9pt; font-weight: 700; letter-spacing: .08em;
+    color: var(--series-1); text-transform: uppercase; margin-bottom: 1mm; break-after: avoid;
+  }
+  h1 { font-size: 20pt; line-height: 1.2; color: var(--navy); margin: 0 0 4mm; break-after: avoid; }
+  .chapter-num + h1 + p, .chapter-num + h1 + .callout { break-before: avoid; }
+  h2 { font-size: 12.5pt; color: var(--navy); margin: 5mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm 0; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background: #f1f2f6; padding: 0 1mm; border-radius: 1mm; }
+  .lead { font-size: 11pt; color: #2b2b31; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.6pt; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 2mm 0 3.5mm; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { background: var(--navy); color: #fff; text-align: left; padding: 1.2mm 1.8mm; font-weight: 600; vertical-align: bottom; }
+  td { padding: 1mm 1.8mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #f8f9fc; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.best { font-weight: 700; }
+  tr.total td { font-weight: 700; border-top: 1.5px solid var(--navy); }
+  tr.ext td { color: #3d3d44; font-style: italic; }
+
+  .callout { border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 2.5mm 0 3.5mm; break-inside: avoid; border-left: 1.2mm solid; }
+  .callout > .label { display: block; font-weight: 700; font-size: 8.2pt; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 1mm; }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  .plain   { background: #eef4fd; border-color: #2a78d6; } .plain > .label { color: #1c5cab; }
+  .say     { background: #eaf7f1; border-color: #1a8a5f; } .say > .label { color: #146c4a; }
+  .careful { background: #fdf5e6; border-color: #c98500; } .careful > .label { color: #865700; }
+  .fix     { background: #fdecec; border-color: #c43d3c; } .fix > .label { color: #9e2d2c; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 3mm 0 4mm; }
+  .tiles.four { grid-template-columns: repeat(4, 1fr); }
+  .tile { border: 1px solid var(--line); border-radius: 2mm; padding: 3mm; background: var(--soft); break-inside: avoid; }
+  .tile .big { font-size: 16pt; font-weight: 700; color: var(--navy); line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tile .what { font-size: 8.6pt; color: var(--muted); margin-top: 1mm; line-height: 1.35; }
+
+  figure { margin: 3mm 0 4mm; break-inside: avoid; }
+  figure img { display: block; max-width: 100%; margin: 0 auto; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.5mm; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .card { border: 1px solid var(--line); border-radius: 2mm; padding: 3mm 4mm; break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+
+  /* split bar (part-to-whole) */
+  .split { margin: 2mm 0 4mm; break-inside: avoid; }
+  .split .bar { display: flex; gap: 2px; height: 8mm; }
+  .split .seg:first-child { border-radius: 4px 0 0 4px; }
+  .split .seg:last-child { border-radius: 0 4px 4px 0; }
+  .split .legend { display: flex; flex-wrap: wrap; gap: 2mm 6mm; margin-top: 2mm; font-size: 8.8pt; }
+  .split .sw { display: inline-block; width: 3mm; height: 3mm; border-radius: 1px; margin-right: 1.5mm; vertical-align: -0.3mm; }
+
+  /* pipeline */
+  .flow { display: grid; grid-template-columns: 1fr 6mm 1fr 6mm 1fr 6mm 1fr; align-items: stretch; margin: 3mm 0 4mm; break-inside: avoid; }
+  .flow .step { border: 1px solid var(--line); border-radius: 2mm; padding: 2.5mm; background: var(--soft); font-size: 8.5pt; line-height: 1.35; }
+  .flow .step b { display: block; color: var(--navy); font-size: 9pt; margin-bottom: 1mm; }
+  .flow .arrow { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12pt; }
+
+  .qa { break-inside: avoid; margin: 0 0 3mm; }
+  .qa .q { font-weight: 700; color: var(--navy); margin-bottom: .8mm; }
+  .qa .a { margin: 0; }
+
+  /* cover */
+  .cover { height: 255mm; display: flex; flex-direction: column; }
+  .cover .kicker { font-size: 9pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--series-1); margin-top: 30mm; }
+  .cover h1 { font-size: 30pt; margin: 3mm 0 4mm; }
+  .cover .sub { font-size: 13pt; color: #33333a; max-width: 150mm; line-height: 1.45; }
+  .cover .meta { margin-top: auto; font-size: 9pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 3mm; }
+  .toc { columns: 2; column-gap: 8mm; font-size: 9.6pt; margin-top: 10mm; }
+  .toc div { break-inside: avoid; margin-bottom: 1.2mm; }
+  .toc b { color: var(--series-1); display: inline-block; width: 7mm; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<section class="cover">
+  <div class="kicker">Plain-language guide · Review 3</div>
+  <h1>FedCB-PedBrain, explained</h1>
+  <div class="sub">Everything in the Review-3 report and presentation, in plain words: the problem, the idea, the data and how many images, whether the model was pretrained or fine-tuned, every important number and where it came from, how it compares with other research, what to fix before the review, and the questions you are likely to be asked.</div>
+  <div class="toc">
+    <div><b>1</b>The whole project on one page</div>
+    <div><b>2</b>The medical problem</div>
+    <div><b>3</b>Federated learning in plain words</div>
+    <div><b>4</b>The base paper we build on</div>
+    <div><b>5</b>Our idea: CBWA</div>
+    <div><b>6</b>The data: where from, how many images</div>
+    <div><b>7</b>The model: pretrained or fine-tuned?</div>
+    <div><b>8</b>How training was run</div>
+    <div><b>9</b>How results are measured</div>
+    <div><b>10</b>Results</div>
+    <div><b>11</b>Against the base paper's own models</div>
+    <div><b>12</b>Against other research papers</div>
+    <div><b>13</b>The preliminary study (Phase 1)</div>
+    <div><b>14</b>Honest limitations</div>
+    <div><b>15</b>The presentation, slide by slide</div>
+    <div><b>16</b>The report, chapter by chapter</div>
+    <div><b>17</b>Where every number comes from</div>
+    <div><b>18</b>Fix before the review</div>
+    <div><b>19</b>Likely questions and answers</div>
+    <div><b>20</b>Glossary</div>
+  </div>
+  <div class="meta">
+    Covers <b>FedCB_PedBrain_Report_Review3.pdf</b> (51 pages, version with the final FedProx results) and <b>FedCB_PedBrain_Review3.pptx</b> (20 slides). Numbers were checked against the project code in the <code>fedcb-pedbrain</code> repository; the worked CBWA example was re-run from the training script.<br>
+    Project team: Tiya Agarwal (23BCE0033), Abhishek Goyal (23BCT0125), Varsha (23BDS0221) · Guide: Dr. Sangeetha S, SCOPE, VIT · October 2026
+  </div>
+</section>
+
+<!-- ============================================================ 1 -->
+<section class="chapter newpage">
+  <div class="chapter-num">Chapter 1</div>
+  <h1>The whole project on one page</h1>
+  <p class="lead"><b>In one sentence:</b> hospitals that treat children's brain tumours trained one shared AI model without sending each other a single scan, and we changed <i>how the shared model is put together</i> so that small hospitals with useful contributions get a bigger say. That made the model clearly better at outlining tumours.</p>
+
+  <div class="tiles">
+    <div class="tile"><div class="big">18 hospitals</div><div class="what">16 train the model; 2 outside hospitals (AU, TK) only test it</div></div>
+    <div class="tile"><div class="big">1,091 scans</div><div class="what">one 3D MRI scan per patient = 69,824 slices of 256 × 256 pixels</div></div>
+    <div class="tile"><div class="big">37.9 M</div><div class="what">numbers (parameters) in the model; encoder pretrained, everything fine-tuned</div></div>
+    <div class="tile"><div class="big">200 rounds</div><div class="what">about 9 hours per training run on Kaggle's free 2 × T4 GPUs</div></div>
+    <div class="tile"><div class="big">0.661 → 0.769</div><div class="what">Dice (tumour outlines), FedAvg → CBWA: +16.4%, statistically significant</div></div>
+    <div class="tile"><div class="big">0.441 → 0.545</div><div class="what">F1 (tumour type), FedAvg → CBWA: +23.7%, <b>not</b> statistically significant</div></div>
+  </div>
+
+  <div class="two">
+    <div class="callout say"><span class="label">What you can claim</span>
+      <ul>
+        <li>With everything else identical, CBWA outlines tumours better than FedAvg at <b>all 16</b> training hospitals and at <b>both</b> outside hospitals (p &lt; 0.001).</li>
+        <li>On the outside hospitals, CBWA's outlines are as good as the base paper's own federated model, measured with the same code on the same patients.</li>
+        <li>It costs almost nothing: one extra number per hospital per round.</li>
+      </ul>
+    </div>
+    <div class="callout careful"><span class="label">What you must not claim</span>
+      <ul>
+        <li>That CBWA identifies the tumour <i>type</i> better. The gain is not significant (p = 0.53 across hospitals; 132 vs 134 patients correct).</li>
+        <li>That CBWA beats FedProx overall. FedProx (as published) names the type better on all three test sets; CBWA outlines better on all three.</li>
+        <li>That results are final. Each method was trained once.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>The story in six steps</h2>
+  <ol>
+    <li><b>Problem.</b> Children's posterior fossa tumours are rare, so no hospital has enough scans, and privacy rules stop hospitals pooling them.</li>
+    <li><b>Existing answer.</b> Federated learning trains one model across hospitals without moving data. The base paper (Lee et al., 2024) showed this works for these tumours.</li>
+    <li><b>The gap.</b> The standard merging rule (FedAvg) gives each hospital a say proportional to its size, so small hospitals that hold rarer tumour types are drowned out. The base paper called this unsolved; their one attempt (FedProx) did not help.</li>
+    <li><b>Our idea (CBWA).</b> Each hospital trains with a loss that pays more attention to its rarer tumour types, and the server gives each hospital a say of √size × (how well its update performs on its own patients), with a 1% minimum and smoothing over rounds.</li>
+    <li><b>Test.</b> Same data, same pretrained model, same 200-round recipe as the base paper; FedAvg and CBWA differ only in the merging rule. FedProx was also run as published.</li>
+    <li><b>Result.</b> Much better tumour outlines everywhere; tumour-type accuracy on average higher than FedAvg but not proven; FedProx better at naming types, worse at outlining.</li>
+  </ol>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 2</div>
+  <h1>The medical problem</h1>
+  <p>The <b>posterior fossa</b> is the space at the back and bottom of the skull that holds the brainstem and the cerebellum. In children, four tumour types dominate there. They are treated very differently (for example, surgery alone for many pilocytic astrocytomas, radiotherapy for DIPG), so doctors need to know two things from the MRI: <b>which type</b> it is, and <b>exactly where and how big</b> it is.</p>
+
+  <table>
+    <thead><tr><th>Tumour type</th><th>Short name</th><th class="n">Patients in our data</th><th class="n">Share</th></tr></thead>
+    <tbody>
+      <tr><td>Ependymoma</td><td>EP</td><td class="n">154</td><td class="n">14%</td></tr>
+      <tr><td>Diffuse intrinsic pontine glioma</td><td>DIPG</td><td class="n">242</td><td class="n">22%</td></tr>
+      <tr><td>Medulloblastoma</td><td>MB</td><td class="n">447</td><td class="n">41%</td></tr>
+      <tr><td>Pilocytic astrocytoma</td><td>PA</td><td class="n">248</td><td class="n">23%</td></tr>
+      <tr class="total"><td>Total</td><td></td><td class="n">1,091</td><td class="n">100%</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Two jobs for one AI model</h2>
+  <div class="two">
+    <div class="card"><h3>Classification: "which type?"</h3><p>One answer per patient: EP, DIPG, MB or PA. Scored with <b>F1</b> (Chapter 9).</p></div>
+    <div class="card"><h3>Segmentation: "where exactly?"</h3><p>Colour in every tiny 3D pixel (voxel) that is tumour, giving a 3D outline. Scored with <b>Dice</b> (Chapter 9).</p></div>
+  </div>
+  <p>The model does both at the same time ("joint classification and segmentation"), exactly as in the base paper.</p>
+
+  <figure>
+    <img src="../paper/figures/fig_qualitative.png" style="width:128mm">
+    <figcaption>What the model produces, for two patients from the outside hospital TK. Columns: the MRI slice, the doctors' outline (ground truth), CBWA's outline and FedAvg's outline. Green label = correct tumour type, red = wrong. For the medulloblastoma (bottom), only CBWA named the type correctly.</figcaption>
+  </figure>
+
+  <h2>Why this is hard</h2>
+  <ul>
+    <li><b>Too few examples.</b> Each tumour type is rare, so even large children's hospitals see only a few new cases of each type a year. Models trained on adult brain tumours transfer poorly to children (BraTS-PEDs, Kazerooni et al. 2024).</li>
+    <li><b>Data cannot be pooled.</b> Patient scans are protected by privacy law, ethics approvals and data-sharing agreements, and usually may not leave the hospital that took them.</li>
+    <li><b>Uneven hospitals.</b> Hospitals differ in size and in which tumour types they see. In our data three hospitals have only medulloblastoma, six have no DIPG and five have no ependymoma.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 3</div>
+  <h1>Federated learning in plain words</h1>
+  <div class="callout plain"><span class="label">An analogy</span>
+    <p>Sixteen schools want to write one shared exam-preparation book, but no school may show its students' answer sheets to anyone. Each school takes the current draft, improves it using its own students' answer sheets, and sends back <i>only the edited draft</i>. A head office merges the sixteen drafts into a new version and sends it out again. After 200 rounds the book is good, and no answer sheet ever left a school.</p>
+  </div>
+
+  <table>
+    <thead><tr><th>In the analogy</th><th>In the project</th><th>Technical word</th></tr></thead>
+    <tbody>
+      <tr><td>A school</td><td>A hospital (16 of them train)</td><td>client / site</td></tr>
+      <tr><td>Answer sheets</td><td>MRI scans with tumour outlines and tumour types</td><td>local data</td></tr>
+      <tr><td>The draft book</td><td>The AI model: 37.9 million adjustable numbers</td><td>model parameters / weights</td></tr>
+      <tr><td>Improving the draft</td><td>Training the model on the hospital's own scans once (one pass)</td><td>local training, 1 epoch</td></tr>
+      <tr><td>Head office</td><td>The coordinating computer</td><td>server</td></tr>
+      <tr><td>Merging the drafts</td><td>Weighted average of the 16 updated models</td><td>aggregation</td></tr>
+      <tr><td>One cycle</td><td>Send model out → train → send back → merge</td><td>communication round</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Why the merging rule matters</h2>
+  <p>The standard rule, <b>FedAvg</b> (McMahan et al., 2017), averages the hospitals' models in proportion to their number of training patients. In our federation that gives the largest hospital, ST (197 training patients), <b>23.5%</b> of the say and the smallest, KC (1 patient), <b>0.1%</b>. The two largest hospitals together hold <b>40.6%</b> of the say in every round. A small hospital that sees mostly a rarer tumour type is outvoted every time, however useful its update is. That is the problem CBWA attacks.</p>
+
+  <figure>
+    <img src="../paper/figures/fig_overview.png" style="width:92%">
+    <figcaption>The project's framework (same diagram as slide 9 and report Fig. 4.2). The 16 hospitals send their updated model and one validation score; the server merges them with CBWA weights. AU and TK never send anything; they only test the final model.</figcaption>
+  </figure>
+
+  <div class="callout careful"><span class="label">Know this: the federation was simulated</span>
+    <p>In this project all 16 hospitals' data sat on one Kaggle machine. The code made sure that each hospital's training and scoring read only that hospital's own folder, so the computation is exactly what a real federation would do, but no real hospital network was involved. A real deployment would run the same code at each hospital. Say "simulated federation on real multi-hospital data".</p>
+  </div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 4</div>
+  <h1>The base paper we build on</h1>
+  <p><b>Lee, E.H. et al., "An international study presenting a federated learning AI platform for pediatric brain tumors", <i>Nature Communications</i> 15, 7615 (2024).</b> This is reference [3] in the report and slides, and "the reference study" in the paper.</p>
+  <ul>
+    <li>Built <b>FL-PedBrain</b>: a federation of <b>19 hospitals</b> in several countries.</li>
+    <li>Trained one network for classification and segmentation, with an I3D encoder pretrained on ImageNet and Kinetics.</li>
+    <li>Training recipe: 50 warm-up rounds on the two largest hospitals, then 150 rounds with all 16 in-network hospitals. We copied this recipe.</li>
+    <li>Result: federated training came close to pooling all the data: <b>F1 0.856</b> (federated) vs <b>0.877</b> (centralised), and segmentation <b>Dice 0.818–0.860</b> on three outside hospitals.</li>
+    <li>Left open: <b>class imbalance across hospitals</b>. They tried FedProx and it brought no improvement; no alternative was proposed.</li>
+    <li>Released: the processed data on Hugging Face, and their trained federated and centralised models.</li>
+  </ul>
+
+  <table>
+    <thead><tr><th style="width:26%">We reused</th><th style="width:26%">We changed or added</th><th>We could not get</th></tr></thead>
+    <tbody><tr>
+      <td>Their data release; their model design (I3D encoder + mask decoder + type classifier); their 200-round schedule with warm-up; their released models, <i>only</i> to compare against.</td>
+      <td>The merging rule (CBWA); the class-balanced loss; statistical tests on the same patients; per-hospital and per-type analysis; a live demo.</td>
+      <td>The third outside hospital (TU) and the normal-control scans are not in the public release. So we have 16 + 2 hospitals and 4 tumour types, where they had 19 hospitals and a 5th "normal" class.</td>
+    </tr></tbody>
+  </table>
+
+  <div class="callout say"><span class="label">Say it like this</span>
+    <p>"We take the base paper's data, model and training recipe as they are, and change only how the server merges the hospitals' updates. That way any difference we measure comes from our merging rule."</p>
+  </div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 5</div>
+  <h1>Our idea: CBWA</h1>
+  <p><b>CBWA = Class-Balance-aware Weighted Aggregation.</b> It has two parts, one at each hospital and one at the server.</p>
+
+  <h2>Part 1, at each hospital: a class-balanced loss</h2>
+  <p>While training on its own scans, a hospital pays more attention to the tumour types it has few of. Each type's weight is 1 / "effective number of patients" of that type (Cui et al., 2019, with β = 0.99). Example: a hospital with 72 medulloblastoma and 31 ependymoma patients counts each ependymoma patient about <b>twice</b> as much as each medulloblastoma patient. The full loss is weighted cross-entropy (for the type) + 0.5 × Dice loss (for the outline).</p>
+  <div class="callout careful"><span class="label">Important for fairness</span>
+    <p>Our FedAvg baseline <i>also</i> uses this class-balanced loss. So the FedAvg-vs-CBWA comparison isolates Part 2, the merging rule. That is why the report writes "FedAvg (+ class-balanced loss)".</p>
+  </div>
+
+  <h2>Part 2, at the server: a smarter merging rule</h2>
+  <p>After training, each hospital tests its updated model on its <i>own</i> validation patients and sends one number: its <b>macro-F1</b>. The server then gives hospital <i>k</i> a say of</p>
+  <p style="text-align:center; font-size:11.5pt; margin:3mm 0"><b>weight<sub>k</sub> ∝ √(training patients<sub>k</sub>) × (F1<sub>k</sub> + 0.05)</b></p>
+  <p>then makes sure nobody is below 1%, and smooths the weights over rounds (70% last round's weight + 30% new weight).</p>
+
+  <table>
+    <thead><tr><th>Piece</th><th>Value</th><th>Plain meaning</th><th>Why it is there</th></tr></thead>
+    <tbody>
+      <tr><td>√ size</td><td>α = 0.5</td><td>Bigger hospitals still count more, but less extremely</td><td>Squashes the 197-to-1 size gap to about 14-to-1</td></tr>
+      <tr><td>× F1</td><td>γ = 1</td><td>Hospitals whose update works well on their own patients count more</td><td>Rewards useful updates; macro-F1 counts every type equally, so handling rare types pays</td></tr>
+      <tr><td>+ 0.05</td><td>ε</td><td>A hospital scoring 0 still has a non-zero weight</td><td>A tiny one-type hospital can score 0 by bad luck</td></tr>
+      <tr><td>Floor 1%</td><td>w<sub>min</sub> = 0.01</td><td>Every hospital keeps at least 1% of the say</td><td>Nobody is ever silenced</td></tr>
+      <tr><td>Momentum</td><td>m = 0.7</td><td>Weights change gradually from round to round</td><td>F1 on 1–5 validation patients jumps around</td></tr>
+    </tbody>
+  </table>
+
+  <h2>A worked example (re-run from the project's own code)</h2>
+  <p>Four hospitals with 246, 40, 10 and 2 patients, the extremes of the real federation. Shares of the say:</p>
+  <table>
+    <thead><tr><th>Rule</th><th class="n">H1 (246)</th><th class="n">H2 (40)</th><th class="n">H3 (10)</th><th class="n">H4 (2)</th></tr></thead>
+    <tbody>
+      <tr><td>FedAvg: size only (also with class-balanced loss or FedProx)</td><td class="n">82.6%</td><td class="n">13.4%</td><td class="n">3.4%</td><td class="n">0.7%</td></tr>
+      <tr><td>√ size, all hospitals equally good</td><td class="n">59.0%</td><td class="n">23.8%</td><td class="n">11.9%</td><td class="n">5.3%</td></tr>
+      <tr><td>√ size × (F1 + 0.05), F1 = 0.40 / 0.60 / 0.80 / 0.90</td><td class="n">46.4%</td><td class="n">27.0%</td><td class="n">17.7%</td><td class="n">8.8%</td></tr>
+      <tr><td>Same, but H4 scores 0 → lifted to the 1% floor</td><td class="n">50.4%</td><td class="n">29.4%</td><td class="n">19.2%</td><td class="n">1.0%</td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="../paper/figures/fig_cases.png" style="width:100%">
+    <figcaption>(a) The same example as a chart. (b) Momentum: if the small hospital's score flips between 0 and 1 every round, its weight jumps between 0.010 and 0.097 without momentum, but stays between about 0.05 and 0.08 with momentum 0.7.</figcaption>
+  </figure>
+  <ul>
+    <li><b>Cost:</b> one extra pass over each hospital's validation patients and one extra number sent per round, next to roughly 150 MB of model numbers.</li>
+    <li><b>Privacy:</b> no data, predictions or features cross hospitals; the F1 score does reveal how well the model fits that hospital's validation patients (noise could be added; not studied).</li>
+    <li><b>Special case:</b> with α = 1, γ = 0, no floor and no momentum, CBWA becomes exactly FedAvg.</li>
+  </ul>
+  <div class="callout careful"><span class="label">Two versions of the same number</span>
+    <p>The report says the size gap shrinks "from 246-to-2 to about 11-to-1" (total patients: √123 ≈ 11). The journal paper says "from 197-to-1 to about 14-to-1" (training patients: √197 ≈ 14). Both are right; they use different counts. The settings α, γ, ε, floor and momentum were chosen by this reasoning; no tuning on the test hospitals is reported.</p>
+  </div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 6</div>
+  <h1>The data: where it came from, how many images</h1>
+
+  <h2>Where it came from</h2>
+  <ul>
+    <li><b>Source:</b> the Hugging Face dataset <code>edhlee/FLPedBrain-processed</code>, published by the base paper's authors.</li>
+    <li><b>Access:</b> gated. We requested access and the authors approved it manually (this can take days).</li>
+    <li><b>Download:</b> about 9.5 GB, onto Kaggle. We first downloaded one 17 MB hospital file to check the format.</li>
+    <li><b>Already pre-processed by the authors:</b> every scan resampled to 64 slices of 256 × 256 pixels, brightness scaled to 0–255. We did no further resizing and no data augmentation.</li>
+  </ul>
+
+  <h2>How many images</h2>
+  <div class="tiles four">
+    <div class="tile"><div class="big">1,091</div><div class="what">3D MRI scans, one per patient, from 18 hospitals</div></div>
+    <div class="tile"><div class="big">69,824</div><div class="what">2D slices in total (1,091 × 64), each 256 × 256 pixels</div></div>
+    <div class="tile"><div class="big">≈ 4.2 M</div><div class="what">voxels per scan (64 × 256 × 256); a same-size tumour mask comes with each scan</div></div>
+    <div class="tile"><div class="big">100%</div><div class="what">of scans contain a tumour; there are no normal (tumour-free) scans</div></div>
+  </div>
+
+  <div class="split">
+    <div class="bar" role="img" aria-label="Training 840 scans (77%), validation 215 (20%), external test 36 (3%)">
+      <div class="seg" style="width:77.0%; background:var(--series-1)"></div>
+      <div class="seg" style="width:19.7%; background:var(--series-2)"></div>
+      <div class="seg" style="width:3.3%; background:var(--series-3)"></div>
+    </div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--series-1)"></span><b>Training</b>: 840 scans (77%) · 53,760 slices · 16 hospitals</span>
+      <span><span class="sw" style="background:var(--series-2)"></span><b>Validation</b>: 215 scans (20%) · 13,760 slices · same 16 hospitals</span>
+      <span><span class="sw" style="background:var(--series-3)"></span><b>External test</b>: 36 scans (3%) · 2,304 slices · AU 24 + TK 12</span>
+    </div>
+  </div>
+
+  <p><b>How the split was made:</b> inside each of the 16 training hospitals, for each tumour type, 20% of the patients (at least one, if the type has two or more) were set aside for validation, using a fixed random seed (0). Whole patients were split, so no patient appears in both training and validation. AU and TK were not split at all: they are test-only.</p>
+
+  <h2>What each hospital file contains</h2>
+  <table>
+    <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td><code>xs_uint8</code></td><td>The scans: N × 256 × 256 × 64 numbers from 0 to 255. Depth was stored last; we moved it first (64 × 256 × 256).</td></tr>
+      <tr><td><code>ys_uint8</code></td><td>The tumour masks drawn by experts, same size: 1 = tumour voxel, 0 = not.</td></tr>
+      <tr><td><code>label_classes</code></td><td>One tumour-type code per scan: 1, 2, 3 or 4, with no names given.</td></tr>
+      <tr><td><code>label_classes_plane</code></td><td>A per-slice field we did not need for training.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Detective work: what do codes 1–4 mean?</h2>
+  <p>The release does not say which code is which tumour. We counted patients per code across all hospitals and matched them, by size order, to the totals published in the base paper (MB 596, PA 335, DIPG 327, EP 210). Our counts (MB 447, PA 248, DIPG 242, EP 154) are each 0.73–0.75 of the paper's, which gave the mapping <b>1 = EP, 2 = DIPG, 3 = MB, 4 = PA</b>. It also agreed with the order the paper's tables list the types in.</p>
+  <div class="callout careful"><span class="label">If asked how sure you are</span>
+    <p>All four ratios agree (0.73–0.75) and the order matches the paper's tables. The weakest point is PA vs DIPG, whose published totals are close (335 vs 327). A further check would be the base paper's per-hospital table.</p>
+  </div>
+</section>
+
+<section class="cont">
+  <h2>Patients per hospital</h2>
+  <table>
+    <thead><tr><th>Hospital</th><th>Role</th><th class="n">Total</th><th class="n">Train</th><th class="n">Val.</th><th class="n">EP</th><th class="n">DIPG</th><th class="n">MB</th><th class="n">PA</th></tr></thead>
+    <tbody>
+      <tr><td>ST (largest)</td><td>training</td><td class="n">246</td><td class="n">197</td><td class="n">49</td><td class="n">31</td><td class="n">59</td><td class="n">72</td><td class="n">84</td></tr>
+      <tr><td>SE</td><td>training</td><td class="n">180</td><td class="n">144</td><td class="n">36</td><td class="n">31</td><td class="n">36</td><td class="n">78</td><td class="n">35</td></tr>
+      <tr><td>CG</td><td>training</td><td class="n">112</td><td class="n">90</td><td class="n">22</td><td class="n">7</td><td class="n">54</td><td class="n">44</td><td class="n">7</td></tr>
+      <tr><td>UT</td><td>training</td><td class="n">96</td><td class="n">77</td><td class="n">19</td><td class="n">13</td><td class="n">15</td><td class="n">31</td><td class="n">37</td></tr>
+      <tr><td>IN</td><td>training</td><td class="n">88</td><td class="n">70</td><td class="n">18</td><td class="n">4</td><td class="n">13</td><td class="n">45</td><td class="n">26</td></tr>
+      <tr><td>CP</td><td>training</td><td class="n">72</td><td class="n">58</td><td class="n">14</td><td class="n">17</td><td class="n">0</td><td class="n">33</td><td class="n">22</td></tr>
+      <tr><td>TO</td><td>training</td><td class="n">69</td><td class="n">54</td><td class="n">15</td><td class="n">18</td><td class="n">0</td><td class="n">48</td><td class="n">3</td></tr>
+      <tr><td>GO</td><td>training</td><td class="n">58</td><td class="n">47</td><td class="n">11</td><td class="n">16</td><td class="n">12</td><td class="n">20</td><td class="n">10</td></tr>
+      <tr><td>PH</td><td>training</td><td class="n">41</td><td class="n">32</td><td class="n">9</td><td class="n">8</td><td class="n">13</td><td class="n">13</td><td class="n">7</td></tr>
+      <tr><td>DY</td><td>training</td><td class="n">21</td><td class="n">16</td><td class="n">5</td><td class="n">3</td><td class="n">3</td><td class="n">10</td><td class="n">5</td></tr>
+      <tr><td>NY</td><td>training</td><td class="n">19</td><td class="n">15</td><td class="n">4</td><td class="n">4</td><td class="n">8</td><td class="n">7</td><td class="n">0</td></tr>
+      <tr><td>DU (MB only)</td><td>training</td><td class="n">18</td><td class="n">14</td><td class="n">4</td><td class="n">0</td><td class="n">0</td><td class="n">18</td><td class="n">0</td></tr>
+      <tr><td>BO (MB only)</td><td>training</td><td class="n">14</td><td class="n">11</td><td class="n">3</td><td class="n">0</td><td class="n">0</td><td class="n">14</td><td class="n">0</td></tr>
+      <tr><td>CH</td><td>training</td><td class="n">10</td><td class="n">7</td><td class="n">3</td><td class="n">0</td><td class="n">4</td><td class="n">2</td><td class="n">4</td></tr>
+      <tr><td>TM</td><td>training</td><td class="n">9</td><td class="n">7</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">3</td><td class="n">6</td></tr>
+      <tr><td>KC (smallest, MB only)</td><td>training</td><td class="n">2</td><td class="n">1</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">2</td><td class="n">0</td></tr>
+      <tr class="ext"><td>AU (Westmead, Sydney)</td><td>external test</td><td class="n">24</td><td class="n">–</td><td class="n">24</td><td class="n">0</td><td class="n">24</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr class="ext"><td>TK (Tepecik, Izmir)</td><td>external test</td><td class="n">12</td><td class="n">–</td><td class="n">12</td><td class="n">2</td><td class="n">1</td><td class="n">7</td><td class="n">2</td></tr>
+      <tr class="total"><td>Total</td><td></td><td class="n">1,091</td><td class="n">840</td><td class="n">251</td><td class="n">154</td><td class="n">242</td><td class="n">447</td><td class="n">248</td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">Val. for AU and TK means test patients. 215 in-network validation + 36 external = 251 patients evaluated.</p>
+
+  <div class="two" style="grid-template-columns: 96mm 1fr; align-items: start;">
+  <figure style="margin-top:0">
+    <img src="../paper/figures/fig_dataset.png" style="width:100%">
+    <figcaption>The imbalance at a glance: (a) patients per tumour type at each hospital, ordered by size; (b) each hospital's mix of types. DU, BO and KC are all medulloblastoma; CG is mostly DIPG; TO has almost no PA.</figcaption>
+  </figure>
+
+  <ul style="margin-top:2mm">
+    <li><b>Three</b> hospitals hold only medulloblastoma (DU, BO, KC); <b>six</b> hold no DIPG (CP, TO, DU, BO, TM, KC); <b>five</b> hold no ependymoma (DU, BO, CH, TM, KC).</li>
+    <li>ST, CG and SE together hold 149 of the 217 in-network DIPG cases.</li>
+    <li><b>Missing from the public release:</b> the third outside hospital TU and the normal-control cohort. That is why the problem has four tumour types, not five.</li>
+  </ul>
+  </div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 7</div>
+  <h1>The model: pretrained or fine-tuned?</h1>
+  <div class="callout plain"><span class="label">Short answer: both</span>
+    <p>The part of the network that "looks at" the scan (the <b>encoder</b>) started from weights that other researchers had already trained on ordinary photos (ImageNet) and on short YouTube clips of human actions (Kinetics). We loaded those weights, added the parts that output the tumour outline and the tumour type, and then <b>fine-tuned all 37.9 million numbers</b> on the brain scans during federated training. Only the preliminary Phase 1 model was trained from scratch.</p>
+  </div>
+
+  <div class="flow">
+    <div class="step"><b>1 · Pretrained elsewhere</b>I3D video network trained on ImageNet photos and Kinetics videos (Carreira &amp; Zisserman, 2017). Public weights file <code>rgb_imagenet.pt</code> from github.com/piergiaj/pytorch-i3d.</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>2 · Loaded into our encoder</b>287 of 287 pretrained weight tensors loaded. A mask decoder and a tumour-type classifier are added for this task.</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>3 · Fine-tuned (federated)</b>200 rounds on 840 training scans at 16 hospitals. All 37,928,054 parameters are updated.</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>4 · Final models</b>One global model per method: CBWA, FedAvg, FedProx. Tested on 215 validation and 36 external patients.</div>
+  </div>
+
+  <h2>Why use a video network for MRI?</h2>
+  <p>A 3D scan is a stack of 64 slices, much like a 64-frame video clip. <b>I3D</b> ("Inflated 3D ConvNet") takes 2D image filters and "inflates" them into 3D so the network learns patterns across neighbouring slices. The base paper used this design, and starting from pretrained weights gives the network general visual knowledge (edges, textures, shapes) before it ever sees a brain.</p>
+
+  <h2>What the network outputs</h2>
+  <ul>
+    <li><b>Tumour type:</b> five scores (EP, DIPG, MB, PA, normal); the highest wins. The "normal" output is kept from the base paper's design but never occurs in the public data, so predicting it simply counts as a mistake.</li>
+    <li><b>Tumour outline:</b> a probability for each of the ≈ 4.2 million voxels; above 0.5 counts as tumour.</li>
+  </ul>
+
+  <h2>Training settings</h2>
+  <table>
+    <thead><tr><th>Setting</th><th>Value</th><th>Plain meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Optimiser</td><td>Adam, learning rate 0.0001</td><td>How the numbers are nudged after each batch, and by how much</td></tr>
+      <tr><td>Batch size</td><td>2 scans</td><td>Scans processed together before each nudge (limited by GPU memory)</td></tr>
+      <tr><td>Local training</td><td>1 epoch per round</td><td>Each hospital goes through its training scans once per round</td></tr>
+      <tr><td>Precision</td><td>fp16 mixed precision</td><td>Half-size numbers for speed and memory</td></tr>
+      <tr><td>Loss</td><td>weighted cross-entropy + 0.5 × Dice</td><td>Penalises wrong type and poor outline together</td></tr>
+      <tr><td>Augmentation</td><td>none</td><td>No flipped or rotated copies; same for every method</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Phase 1 vs Phase 2</h2>
+  <table>
+    <thead><tr><th></th><th>Phase 1 (preliminary)</th><th>Phase 2 (main result)</th></tr></thead>
+    <tbody>
+      <tr><td>Starting point</td><td>random numbers (from scratch)</td><td>encoder pretrained on ImageNet + Kinetics</td></tr>
+      <tr><td>Model size</td><td>46.8 M parameters (slimmed, narrower decoder)</td><td>37.9 M parameters (base paper's design)</td></tr>
+      <tr><td>Rounds</td><td>50 (20 warm-up + 30)</td><td>200 (50 warm-up + 150)</td></tr>
+      <tr><td>Batch size</td><td>1</td><td>2</td></tr>
+      <tr><td>Methods</td><td>FedAvg, FedProx, CBWA, all with class-balanced loss</td><td>FedAvg and CBWA with class-balanced loss; FedProx as published (plain loss)</td></tr>
+      <tr><td>CBWA in-network F1</td><td>0.33</td><td>0.55</td></tr>
+      <tr><td>CBWA AU F1</td><td>0.00</td><td>0.88</td></tr>
+    </tbody>
+  </table>
+  <div class="callout careful"><span class="label">Did we use the base paper's trained model?</span>
+    <p>Not for training. Their released federated and centralised models were loaded (374 of 374 tensors matched our model) only to compare them with ours on the same outside patients (Chapter 11).</p>
+  </div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 8</div>
+  <h1>How training was run</h1>
+  <h2>One round, step by step</h2>
+  <ol>
+    <li>The server sends the current shared model to every participating hospital.</li>
+    <li>Each hospital trains it for one pass over its own training scans with the class-balanced loss. The hospitals are split across the two GPUs, so two hospitals train at the same time.</li>
+    <li>Each hospital scores its updated model on its own validation patients (macro-F1) and sends back the model, its patient count and that score.</li>
+    <li>The server merges the updates (FedAvg weights or CBWA weights) into the new shared model.</li>
+    <li>Every 20 rounds the shared model is evaluated on all validation patients and on AU and TK, and a checkpoint is saved.</li>
+  </ol>
+  <p><b>Schedule:</b> rounds 1–50 use only the two largest hospitals, ST and SE, merged with FedAvg (warm-up, as in the base paper). Rounds 51–200 use all 16 hospitals and the rule being tested.</p>
+
+  <div class="tiles four">
+    <div class="tile"><div class="big">2 × T4</div><div class="what">NVIDIA GPUs (16 GB each) on Kaggle's free tier</div></div>
+    <div class="tile"><div class="big">≈ 187 s</div><div class="what">per full round with all 16 hospitals</div></div>
+    <div class="tile"><div class="big">≈ 9 h</div><div class="what">per 200-round run; free quota is 30 GPU-hours a week</div></div>
+    <div class="tile"><div class="big">6.55 GB</div><div class="what">peak GPU memory of the 15 GB available</div></div>
+  </div>
+
+  <h2>Surviving Kaggle's limits</h2>
+  <p>Kaggle sessions stop after at most nine hours or after inactivity. The training script saves a checkpoint every 20 rounds, resumes automatically from the latest one and skips experiments that already finished. This was used for real: the CBWA run resumed from round 120 after a session ended, and the FedProx run resumed from round 60. (The CBWA momentum state is not saved in the checkpoint, so it restarts after a resume.)</p>
+
+  <h2>Was the comparison fair?</h2>
+  <table>
+    <thead><tr><th></th><th>FedAvg</th><th>CBWA</th><th>FedProx</th></tr></thead>
+    <tbody>
+      <tr><td>Model, data split, schedule, hardware</td><td>same</td><td>same</td><td>same</td></tr>
+      <tr><td>Local loss</td><td>class-balanced CE + 0.5 × Dice</td><td>class-balanced CE + 0.5 × Dice</td><td>plain CE + 0.5 × Dice + proximal term (μ = 0.01)</td></tr>
+      <tr><td>Server merging rule</td><td>by size</td><td>CBWA</td><td>by size</td></tr>
+      <tr><td>Training runs</td><td>1</td><td>1</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p><b>FedAvg vs CBWA</b> differ only in the merging rule, so it is a clean test of the idea. <b>FedProx vs CBWA</b> differ in two things (loss and merging), so it cannot say which one causes a difference.</p>
+  <div class="callout careful"><span class="label">About "same seed"</span>
+    <p>The data split uses a fixed random seed (0), so all methods see the same patients. The training itself does not fix a random seed, and each method ran once. Slide 12 now says "same data split", which is accurate.</p>
+  </div>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 9</div>
+  <h1>How results are measured</h1>
+
+  <h2>F1 for tumour type</h2>
+  <p>For one tumour type, <b>F1</b> balances two questions: "of the patients who have it, how many did we find?" and "of the patients we said have it, how many really do?". It is 1 when both are perfect and 0 when the model never gets that type right. <b>Macro-F1</b> averages F1 over the types present at a hospital, so a rare type counts as much as a common one. The <b>in-network score</b> averages macro-F1 over the 16 hospitals, so KC (1 validation patient) counts as much as ST (49). That is why the numbers look low and jump around.</p>
+  <div class="callout plain"><span class="label">Worked example: why AU F1 is 0.884</span>
+    <p>AU has 24 patients, all DIPG. If a model gets 19 right and 5 wrong, F1 = 2 × 19 / (2 × 19 + 5) = <b>0.884</b>. That is exactly what both CBWA and FedAvg scored: they each got 19 of 24 AU patients right. FedProx got 21 right: 42 / 45 = <b>0.933</b>.</p>
+  </div>
+
+  <h2>Dice for tumour outline</h2>
+  <p><b>Dice</b> = 2 × (overlap of predicted and true outline) / (predicted size + true size). 1 is a perfect match, 0 is no overlap. Example: if the model marks 100 voxels, the doctors marked 100, and 80 overlap, Dice = 160 / 200 = 0.80. So Dice 0.769 means roughly a 77% overlap with the expert outline. Dice is computed on the full 3D mask after thresholding at 0.5.</p>
+
+  <h2>Which patients are tested</h2>
+  <ul>
+    <li><b>In-network:</b> the 215 validation patients of the 16 training hospitals; the model never trained on them, but their hospitals took part in training.</li>
+    <li><b>External:</b> AU (24) and TK (12); their hospitals never took part. This tests whether the model works at a new hospital. TK is the harder test because it has all four types.</li>
+    <li><b>Worst-class F1:</b> the lowest per-type F1 at an outside hospital. TK's rarest type has a single patient, so this number is reported but not interpreted.</li>
+  </ul>
+
+  <h2>Statistics in plain words</h2>
+  <p>Each method was trained only once, so we cannot compare several runs. Instead we compare the two final models <b>patient by patient on the same patients</b>:</p>
+  <table>
+    <thead><tr><th style="width:24%">Tool</th><th>What it asks</th><th style="width:28%">How to read it</th></tr></thead>
+    <tbody>
+      <tr><td>Bootstrap 95% interval</td><td>Re-draw the patients at random 2,000 times (within each hospital) and recompute the difference each time. Where do 95% of the differences fall?</td><td>If the interval excludes 0, the difference does not depend on which patients happened to be tested.</td></tr>
+      <tr><td>Wilcoxon signed-rank test</td><td>Across the 16 hospitals (or across patients), are the paired differences consistently in one direction?</td><td>Small p = consistent direction.</td></tr>
+      <tr><td>McNemar test</td><td>Among patients where only one model got the type right, does one model win clearly more often?</td><td>Small p = one model is really more accurate.</td></tr>
+      <tr><td>p-value</td><td>If there were truly no difference, how likely is a difference this big by chance?</td><td>Below 0.05 is the usual bar for "significant".</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="chapter newpage">
+  <div class="chapter-num">Chapter 10</div>
+  <h1>Results</h1>
+  <h2>The main table (after 200 rounds)</h2>
+  <table>
+    <thead><tr><th>Metric</th><th class="n">FedAvg (+ class-balanced loss)</th><th class="n">CBWA (ours)</th><th class="n">FedProx (as published)</th><th class="n">CBWA vs FedAvg</th></tr></thead>
+    <tbody>
+      <tr><td>In-network macro-F1 (type)</td><td class="n">0.441</td><td class="n">0.545</td><td class="n best">0.646</td><td class="n">+23.7%</td></tr>
+      <tr><td>In-network Dice (outline)</td><td class="n">0.661</td><td class="n best">0.769</td><td class="n">0.717</td><td class="n">+16.4%</td></tr>
+      <tr><td>AU F1</td><td class="n">0.884</td><td class="n">0.884</td><td class="n best">0.933</td><td class="n">tie</td></tr>
+      <tr><td>AU Dice</td><td class="n">0.699</td><td class="n best">0.801</td><td class="n">0.762</td><td class="n">+14.6%</td></tr>
+      <tr><td>TK F1</td><td class="n">0.428</td><td class="n">0.452</td><td class="n best">0.731</td><td class="n">+5.7%</td></tr>
+      <tr><td>TK Dice</td><td class="n">0.623</td><td class="n best">0.759</td><td class="n">0.702</td><td class="n">+21.9%</td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="../paper/figures/fig_final_scores.png" style="width:100%">
+    <figcaption>The same numbers as a chart (also slide 12). Bold in the table marks the best of the three methods.</figcaption>
+  </figure>
+  <div class="callout plain"><span class="label">Reading it in plain words</span>
+    <ul>
+      <li><b>Outlining tumours:</b> CBWA is the best of the three everywhere: inside the network and at both outside hospitals.</li>
+      <li><b>Naming the tumour type:</b> FedProx is the best everywhere. CBWA beats FedAvg inside the network and at TK, and ties at AU.</li>
+      <li><b>Caveat:</b> FedProx used the plain loss (as in its paper), while FedAvg and CBWA used the class-balanced loss. Its classification edge may come from the loss, the proximal term or both. No significance test was run between FedProx and CBWA.</li>
+    </ul>
+  </div>
+  <p class="small muted">Worst-class F1 (report Table 7.2): AU 0.884 / 0.884 / 0.933 and TK 0.000 / 0.000 / 0.400 for FedAvg / CBWA / FedProx.</p>
+</section>
+
+<section class="cont">
+  <h2>Is the CBWA-vs-FedAvg difference real? (report 7.3, slide 13)</h2>
+  <table>
+    <thead><tr><th>Metric</th><th class="n">CBWA</th><th class="n">FedAvg</th><th class="n">Difference</th><th class="n">95% interval</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>In-network F1</td><td class="n">0.545</td><td class="n">0.441</td><td class="n">+0.105</td><td class="n">[+0.029, +0.205]</td><td>not significant across hospitals (p = 0.53)</td></tr>
+      <tr><td>In-network Dice</td><td class="n">0.769</td><td class="n">0.661</td><td class="n">+0.108</td><td class="n">[+0.099, +0.118]</td><td>significant (p &lt; 0.001)</td></tr>
+      <tr><td>AU F1</td><td class="n">0.884</td><td class="n">0.884</td><td class="n">0.000</td><td class="n">[−0.076, +0.073]</td><td>tie</td></tr>
+      <tr><td>AU Dice</td><td class="n">0.801</td><td class="n">0.699</td><td class="n">+0.102</td><td class="n">[+0.072, +0.125]</td><td>significant</td></tr>
+      <tr><td>TK F1</td><td class="n">0.452</td><td class="n">0.428</td><td class="n">+0.024</td><td class="n">[−0.272, +0.205]</td><td>too few patients to tell</td></tr>
+      <tr><td>TK Dice</td><td class="n">0.759</td><td class="n">0.623</td><td class="n">+0.136</td><td class="n">[+0.104, +0.182]</td><td>significant</td></tr>
+    </tbody>
+  </table>
+  <div class="two">
+    <div class="callout say"><span class="label">Outlines: clearly better</span>
+      <p>CBWA's Dice was higher at <b>all 16</b> hospitals (p &lt; 0.001), for <b>206 of 215</b> validation patients (p = 9 × 10<sup>−34</sup>) and for <b>34 of 36</b> outside patients (p = 1 × 10<sup>−7</sup>). That is 240 of 251 patients in total.</p>
+    </div>
+    <div class="callout careful"><span class="label">Tumour type: not proven</span>
+      <p>F1 was higher at only 7 hospitals, lower at 8, equal at 1 (p = 0.53). Patients correct: <b>132 vs 134</b> of 215 (22 only CBWA right, 24 only FedAvg right; p = 0.88); outside: 24 vs 25 of 36 (p = 1.0). The interval excludes zero only when hospitals are held fixed.</p>
+    </div>
+  </div>
+
+  <h2>Hospital by hospital</h2>
+  <figure>
+    <img src="../paper/figures/fig_dice_per_hospital.png" style="width:100%">
+    <figcaption>Mean Dice per hospital, smallest to largest. CBWA (blue) is above FedAvg (grey) at every hospital, by 0.04 (CH) to 0.15 (BO, DU).</figcaption>
+  </figure>
+  <p>For tumour type the picture is mixed. F1 rose mostly at small hospitals whose updates CBWA up-weights: DU 0.400 → 0.857, NY 0.556 → 1.000, DY 0.292 → 0.542, PH 0.542 → 0.748. It fell at the largest ones: ST 0.694 → 0.594, SE 0.817 → 0.752. BO, whose 3 validation patients were all misclassified, fell to 0. Hospitals with 1–5 validation patients give very coarse F1 values.</p>
+
+  <h2>Tumour type by tumour type (215 in-network patients)</h2>
+  <table>
+    <thead><tr><th>Type</th><th class="n">FedAvg correct</th><th class="n">CBWA correct</th><th>Why it moved</th></tr></thead>
+    <tbody>
+      <tr><td>MB (91 patients)</td><td class="n">51</td><td class="n">59 (+8)</td><td>MB is spread across many hospitals, including the small MB-only ones that CBWA up-weights</td></tr>
+      <tr><td>EP (31)</td><td class="n">17</td><td class="n">12 (−5)</td><td>Most EP patients are at large hospitals (ST, SE, TO, CP, GO) that CBWA down-weights</td></tr>
+      <tr><td>DIPG (45)</td><td class="n">37</td><td class="n">33 (−4)</td><td>Concentrated at ST, CG and SE</td></tr>
+      <tr><td>PA (48)</td><td class="n">29</td><td class="n">28 (−1)</td><td>About the same</td></tr>
+      <tr class="total"><td>All</td><td class="n">134</td><td class="n">132</td><td></td></tr>
+    </tbody>
+  </table>
+  <p>This trade-off is the main weakness of a single score: CBWA rewards a good update without knowing which tumour types the rest of the federation still needs. A type-aware score is the natural next step.</p>
+</section>
+
+<section class="cont">
+  <h2>How CBWA changed each hospital's say</h2>
+  <figure>
+    <img src="../paper/figures/fig_weights.png" style="width:100%">
+    <figcaption>Weight per hospital under FedAvg (grey, by size) and CBWA (blue), computed from the final model's validation F1 (report Fig. 6.5, printed by the demo).</figcaption>
+  </figure>
+  <ul>
+    <li>Small hospitals with good updates gain: NY (15 training patients, F1 1.0) 0.018 → 0.067; DU (14 patients) 0.017 → 0.056.</li>
+    <li>Large hospitals lose: ST 0.235 → 0.149; CG (F1 only 0.345) 0.107 → 0.062.</li>
+    <li>BO (F1 0) is held at the 1% floor (0.010).</li>
+    <li>In the journal paper only: the two largest hospitals' share falls from 40.6% to 30.8%, and the "effective number of hospitals" (1 / Σ weight²) rises from 7.9 to 11.0 of 16.</li>
+  </ul>
+
+  <h2>The live demonstration (report Chapter 6, slide 17)</h2>
+  <p><code>demo_inference.py</code> runs in the Kaggle notebook in about three minutes and trains nothing. It loads the final CBWA and FedAvg models, predicts seven patients that neither model trained on, overlays the outlines on the MRI and plots the hospital weights.</p>
+  <table>
+    <thead><tr><th>Patient</th><th>True type</th><th>CBWA says</th><th class="n">CBWA Dice</th><th>FedAvg says</th><th class="n">FedAvg Dice</th></tr></thead>
+    <tbody>
+      <tr><td>TK 0 (external)</td><td>PA</td><td>PA ✓ (0.99)</td><td class="n">0.869</td><td>PA ✓ (0.64)</td><td class="n">0.724</td></tr>
+      <tr><td>TK 1 (external)</td><td>MB</td><td>MB ✓ (1.00)</td><td class="n">0.850</td><td>PA ✗ (0.79)</td><td class="n">0.727</td></tr>
+      <tr><td>TK 2 (external)</td><td>EP</td><td>PA ✗ (0.57)</td><td class="n">0.712</td><td>PA ✗ (0.90)</td><td class="n">0.642</td></tr>
+      <tr><td>TK 10 (external)</td><td>DIPG</td><td>DIPG ✓ (1.00)</td><td class="n">0.882</td><td>DIPG ✓ (1.00)</td><td class="n">0.776</td></tr>
+      <tr><td>AU 0 (external)</td><td>DIPG</td><td>PA ✗ (1.00)</td><td class="n">0.514</td><td>PA ✗ (0.85)</td><td class="n">0.458</td></tr>
+      <tr><td>BO 0 (in-network val.)</td><td>MB</td><td>PA ✗ (0.99)</td><td class="n">0.780</td><td>PA ✗ (1.00)</td><td class="n">0.645</td></tr>
+      <tr><td>CG 8 (in-network val.)</td><td>DIPG</td><td>PA ✗ (0.89)</td><td class="n">0.901</td><td>DIPG ✓ (0.95)</td><td class="n">0.774</td></tr>
+      <tr class="total"><td>Summary</td><td></td><td>3 of 7 right</td><td class="n">mean 0.787</td><td>3 of 7 right</td><td class="n">mean 0.678</td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">Numbers in brackets are the model's confidence. CBWA gave the better outline for all seven patients; every wrong guess by either model was PA. Seven patients only illustrate behaviour; the evaluation on all patients is the one in the tables above.</p>
+  <div class="two" style="grid-template-columns: 78mm 1fr; align-items: start;">
+    <figure style="margin-top:0">
+      <img src="img/demo_tk_overlays.png" style="width:100%">
+      <figcaption>Demo output for the four TK patients (report Fig. 6.3): MRI, ground truth, CBWA, FedAvg.</figcaption>
+    </figure>
+    <div>
+      <div class="callout say" style="margin-top:0"><span class="label">Presenting the demo</span>
+        <ul>
+          <li>Start with <b>TK patient 1</b>: only CBWA names the medulloblastoma (confidence 1.00), and its outline is better (Dice 0.850 vs 0.727).</li>
+          <li>Then <b>TK patient 0</b>: both name it PA, but CBWA's outline is clearly closer (0.869 vs 0.724).</li>
+          <li>Be open about the misses: AU 0 and BO 0 are wrong for both models, and FedAvg gets CG 8 right where CBWA does not.</li>
+          <li>Finish on the hospital-weight chart: that is CBWA's idea in one picture.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 11</div>
+  <h1>Against the base paper's own models</h1>
+  <p>The base paper released its trained models. We loaded them into our code (all 374 tensors matched) and tested them on <b>the same AU and TK patients with the same evaluation code</b>. This is the only truly like-for-like comparison with published work.</p>
+  <table>
+    <thead><tr><th>Model</th><th>Trained on</th><th class="n">AU F1</th><th class="n">AU Dice</th><th class="n">TK F1</th><th class="n">TK Dice</th></tr></thead>
+    <tbody>
+      <tr><td>FedAvg (ours)</td><td>16 hospitals, federated</td><td class="n">0.884</td><td class="n">0.699</td><td class="n">0.428</td><td class="n">0.623</td></tr>
+      <tr><td>CBWA (ours)</td><td>16 hospitals, federated</td><td class="n">0.884</td><td class="n">0.801</td><td class="n">0.452</td><td class="n">0.759</td></tr>
+      <tr><td>FedProx (ours)</td><td>16 hospitals, federated</td><td class="n">0.933</td><td class="n">0.762</td><td class="n">0.731</td><td class="n">0.702</td></tr>
+      <tr><td>Base paper, federated</td><td>16 hospitals + normal controls</td><td class="n">0.884</td><td class="n">0.811</td><td class="n">0.548</td><td class="n">0.735</td></tr>
+      <tr><td>Base paper, centralised</td><td>all data pooled</td><td class="n">1.000</td><td class="n">0.937</td><td class="n">1.000</td><td class="n">0.936</td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="../paper/figures/fig_reference_models.png" style="width:100%">
+    <figcaption>Same comparison as a chart (report Table 7.7, without FedProx).</figcaption>
+  </figure>
+  <ul>
+    <li><b>CBWA vs their federated model, outlines:</b> AU 0.801 vs 0.811 (yet CBWA was better for 19 of 24 patients; p = 0.10); TK 0.759 vs 0.735 (p = 0.30). Statistically on par.</li>
+    <li><b>Tumour type at TK:</b> their federated model is better (0.548 vs 0.452).</li>
+    <li><b>Their centralised model is perfect</b> on both hospitals. We cannot tell from the release whether AU and TK were in its training data, so we report it without interpreting it.</li>
+    <li><b>Published vs re-measured:</b> the paper reports Dice 0.845 (AU) and 0.818 (TK) for its federated model; our code measures 0.811 and 0.735 for the same model. Evaluation details explain part of the gap between published and reproduced numbers.</li>
+  </ul>
+  <div class="callout careful"><span class="label">"Your F1 of 0.545 is far below their 0.856. Why?"</span>
+    <p>They are not the same measurement. Their 0.856 comes from 19 hospitals, five classes including normal controls and their own way of computing F1. Ours is macro-F1 averaged over 16 hospitals, many with only 1–5 validation patients, on four tumour types, without augmentation and from a single run. The report says the two are not comparable.</p>
+  </div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 12</div>
+  <h1>Against other research papers</h1>
+  <p>The literature review covers ten papers (report Table 2.1, slides 5–6). Table 7.6 of the report and slide 15 list what each one <i>reported in its own setting</i>:</p>
+  <table>
+    <thead><tr><th>Paper</th><th>What it is, in plain words</th><th>Their data</th><th>Their reported result</th><th>Gain over their baseline</th></tr></thead>
+    <tbody>
+      <tr><td>McMahan 2017, FedAvg [1]</td><td>The standard way to merge hospital models: average by size</td><td>MNIST, CIFAR-10, Shakespeare</td><td>2.8–95.3× fewer rounds than FedSGD</td><td>– (it is the baseline)</td></tr>
+      <tr><td>Li 2020, FedProx [2]</td><td>Keeps each local model close to the shared one</td><td>MNIST, FEMNIST, Shakespeare, Sent140</td><td>+22 points accuracy (very uneven clients)</td><td>+22 points; no gain on pediatric data [3]</td></tr>
+      <tr><td>Lee 2024, base paper [3]</td><td>Federated learning for these exact tumours</td><td>19 pediatric hospitals</td><td>FL F1 0.856 vs pooled 0.877; external Dice 0.818–0.860</td><td>– (uses FedAvg)</td></tr>
+      <tr><td>Cui 2019, CB loss [4]</td><td>Weights rare classes more in the loss (our Part 1)</td><td>Long-tailed CIFAR-10</td><td>Error 29.64% → 25.43%</td><td>−14% relative error</td></tr>
+      <tr><td>Chowdhury 2024, FedSat [6]</td><td>Merges by how well clients handle the worst class; closest to CBWA</td><td>CIFAR-10/100, label skew</td><td>Accuracy 84.02% → 90.70%</td><td>+8.0% relative</td></tr>
+      <tr><td>Wu 2023, FedIIC [7]</td><td>Contrastive learning for imbalanced medical images</td><td>ISIC 2019 skin, ICH brain CT, Real</td><td>F1 54.3 → 78.1 / 77.4 → 84.7 / 44.5 → 51.6</td><td>+9.5% to +43.7% relative F1</td></tr>
+      <tr><td>Sheller 2020 [10]</td><td>Early proof that FL works across institutions</td><td>BraTS brain tumours, 10 institutions</td><td>FL Dice 0.857 vs pooled 0.862</td><td>FL = 99.4% of pooled</td></tr>
+      <tr><td><b>CBWA (ours)</b></td><td>Size × quality merging + class-balanced loss</td><td>FLPedBrain, 16 + 2 hospitals</td><td>F1 0.441 → 0.545; Dice 0.661 → 0.769</td><td><b>+23.7% F1, +16.4% Dice</b></td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">The survey [5], the BraTS-PEDs challenge [8] and the perspective paper [9] report no method results to compare.</p>
+  <div class="callout careful"><span class="label">Apples and oranges</span>
+    <p>Every row uses a different dataset and metric, so this is context, not a ranking. The fair statement is: CBWA's relative gain over its own baseline (+23.7% F1) is larger than the class-balanced loss alone [4] and FedSat's average gain [6], and inside FedIIC's range [7], and our baseline already includes [4]'s loss, so the gain is on top of it.</p>
+  </div>
+
+  <h2>What we actually ran on our data</h2>
+  <table>
+    <thead><tr><th>Method</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>FedAvg (+ class-balanced loss), CBWA</td><td>Run, 200 rounds (main comparison)</td></tr>
+      <tr><td>FedProx, as published (plain loss, μ = 0.01)</td><td>Run, 200 rounds (resumed from round 60)</td></tr>
+      <tr><td>FedAvg, CBWA, FedProx (from-scratch model)</td><td>Run, 50 rounds (Phase 1)</td></tr>
+      <tr><td>FedAvg with plain loss, FedSat, FedIIC, centralised, cyclic and single-pass incremental learning (Sheller)</td><td>Code implemented and tested on a mock federation; 200-round runs queued</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Capability comparison (slide 16, report Table 7.8)</h2>
+  <p>Among the reviewed methods, CBWA is the only one that combines imbalance-aware merging, joint classification and segmentation, real multi-hospital pediatric data and testing on outside hospitals, at the cost of one validation pass and one number per hospital per round. FedSat needs every model evaluated on other clients' data; FedIIC needs a second forward pass and shared class prototypes.</p>
+</section>
+
+<!-- ============================================================ 13 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 13</div>
+  <h1>The preliminary study (Phase 1)</h1>
+  <p>Before getting the base paper's pretrained encoder working, the team compared FedAvg, FedProx and CBWA with a slimmed version of the original network, trained <b>from scratch</b> (46.8 M parameters, narrower layers so it fits a free GPU), for 50 rounds (20 warm-up + 30). All three used the class-balanced loss.</p>
+  <table>
+    <thead><tr><th>Method</th><th class="n">In-net F1</th><th class="n">In-net Dice</th><th class="n">AU F1</th><th class="n">TK F1</th></tr></thead>
+    <tbody>
+      <tr><td>FedAvg</td><td class="n">0.214</td><td class="n">0.474</td><td class="n">0.154</td><td class="n">0.096</td></tr>
+      <tr><td>FedProx</td><td class="n">0.344</td><td class="n">0.570</td><td class="n">0.000</td><td class="n">0.177</td></tr>
+      <tr><td>CBWA</td><td class="n">0.328</td><td class="n">0.479</td><td class="n">0.000</td><td class="n">0.184</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>FedProx and CBWA both clearly beat FedAvg inside the network (F1 +61% and +54%). FedProx led inside the network; CBWA led at TK.</li>
+    <li>All three failed at AU. A probability check (report Table 7.5) showed CBWA still put almost twice as much probability on the true type (DIPG) as FedProx: 0.219 vs 0.116 (FedAvg 0.247).</li>
+    <li>The report offered a hypothesis that FedProx dampens the DIPG signal. It did <b>not</b> carry over: with the pretrained model, FedProx reached the best AU F1 (0.933).</li>
+    <li>The models had not finished learning by round 50 (Dice still rising). Moving to the pretrained encoder and the full 200 rounds lifted CBWA's in-network F1 from 0.33 to 0.55 and its AU F1 from 0.00 to 0.88.</li>
+  </ul>
+  <figure>
+    <img src="../paper/figures/fig_phase1_curves.png" style="width:100%">
+    <figcaption>Phase 1 learning curves from the saved Kaggle output; dashed line = end of warm-up.</figcaption>
+  </figure>
+  <div class="callout careful"><span class="label">Do not mix the phases</span>
+    <p>Phase 1 used a different, weaker model, so its numbers are not compared method by method with Phase 2.</p>
+  </div>
+
+  <!-- ============================================================ 14 -->
+  <div class="chapter-num" style="margin-top:6mm">Chapter 14</div>
+  <h1>Honest limitations</h1>
+  <ul>
+    <li><b>One run per method.</b> The statistics cover variation across patients and hospitals, not across training runs; at least 3 seeds are needed.</li>
+    <li><b>Classification gain not established</b> (p = 0.53); the type-by-type results show a trade-off (MB up, EP and DIPG down).</li>
+    <li><b>FedProx comparison is not clean:</b> different loss and different merging; no significance test between FedProx and CBWA.</li>
+    <li><b>Small outside test:</b> AU has one tumour type (24 patients), TK has 12 patients; the third outside hospital (TU) and normal controls are missing.</li>
+    <li><b>No ablation yet:</b> the effects of √size, F1, floor and momentum, and of the loss versus the merging rule, have not been separated.</li>
+    <li><b>Simulated federation</b> on one machine; no augmentation; labels inferred from counts; the centralised reference model's perfect scores are unexplained.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 15 -->
+<section class="chapter newpage">
+  <div class="chapter-num">Chapter 15</div>
+  <h1>The presentation, slide by slide</h1>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:17%">Slide</th><th style="width:44%">What it says, in plain words</th><th>Be ready for</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Title</td><td>Project title, team and guide.</td><td>–</td></tr>
+      <tr><td>2</td><td>Approval mail</td><td>Should show the guide's Review-3 approval mail.</td><td><b>Still has the sample and a "replace this, then delete this note" box.</b> Replace with the real mail (Turnitin % and AI score &lt; 25%).</td></tr>
+      <tr><td>3</td><td>Aim</td><td>Design CBWA so small hospitals' rare tumour types are not drowned out; improve on the base paper's FedAvg; test on outside hospitals.</td><td>"Why not just collect more data?" (privacy, Chapter 2)</td></tr>
+      <tr><td>4</td><td>Abstract</td><td>Problem, FedAvg's flaw, CBWA, headline numbers (F1 +23.7%, Dice +16.4%, AU tie, TK +5.7%).</td><td>"Are these significant?" Dice yes, F1 no.</td></tr>
+      <tr><td>5–6</td><td>Literature review</td><td>Ten papers with objective, method, pros, cons, findings.</td><td>Chapter 12; know FedProx, FedSat, FedIIC, Cui, Lee in one line each.</td></tr>
+      <tr><td>7</td><td>Research gap</td><td>FedProx failed in the base paper; FedAvg ignores small hospitals; no within-hospital balancing; imbalance-aware methods never tested on pediatric classification + segmentation.</td><td>"How is CBWA different from FedSat?" FedSat evaluates models on other clients' data; CBWA uses each hospital's own score only.</td></tr>
+      <tr><td>8</td><td>Objectives</td><td>Design CBWA, use the pretrained I3D, test on 16 + 2 hospitals. SDG 3 and 9; TRL 4; outcome: journal paper (12-page IEEE format).</td><td>TRL 4 = "validated in the lab on real retrospective data", not yet in clinical use.</td></tr>
+      <tr><td>9</td><td>Architecture</td><td>Hospitals → server (CBWA formula) → outside hospitals; 200-round protocol in five steps.</td><td>Explain the formula √n × (F1 + 0.05), floor 1%, momentum 0.7 (Chapter 5).</td></tr>
+      <tr><td>10</td><td>Functional requirements</td><td>Pre-process, patient-level split, pluggable rules, evaluation, checkpoint every 20 rounds, demo.</td><td>"Why patient-level split?" To avoid near-duplicate slices of one patient leaking into validation.</td></tr>
+      <tr><td>11</td><td>Modules</td><td>Data, model (287/287 pretrained weights, 37.9 M parameters, all fine-tuned), aggregation, orchestration (2 GPUs, fp16), evaluation and demo.</td><td>"Pretrained or fine-tuned?" Both (Chapter 7).</td></tr>
+      <tr><td>12</td><td>Results</td><td>Table and chart: FedAvg, CBWA, FedProx after 200 rounds.</td><td>FedProx's better F1 and its different loss.</td></tr>
+      <tr><td>13</td><td>Significance</td><td>Paired tests: outlines significant, type not yet.</td><td>Explain bootstrap, Wilcoxon, McNemar simply (Chapter 9).</td></tr>
+      <tr><td>14</td><td>Phase 1</td><td>From-scratch study; why Phase 2 uses the pretrained model.</td><td>"Why did AU fail in Phase 1?" No pretraining, only 50 rounds.</td></tr>
+      <tr><td>15</td><td>Related-work numbers</td><td>Each paper's own reported gains next to ours.</td><td>"Not head-to-head."</td></tr>
+      <tr><td>16</td><td>Capabilities</td><td>Tick-table: CBWA is the only method with all capabilities.</td><td>Be modest: capabilities, not accuracy.</td></tr>
+      <tr><td>17</td><td>Demo</td><td>Five steps: load, pick patients, classify, segment, explain weights.</td><td>Know the seven demo patients (Chapter 10).</td></tr>
+      <tr><td>18</td><td>Conclusion &amp; future work</td><td>CBWA beat FedAvg on 3 of 4 metrics; on par with the base paper's model on outlines; FedProx better at type, worse at outline.</td><td>Future work: seeds, remaining baselines, ablation, TU and normal controls.</td></tr>
+      <tr><td>19</td><td>Outcome</td><td>Research paper (journal): 12-page IEEE-format manuscript; results ready; code private on GitHub.</td><td>Name the target journal if the guide has confirmed it.</td></tr>
+      <tr><td>20</td><td>References</td><td>The 11 references.</td><td>–</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ 16 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 16</div>
+  <h1>The report, chapter by chapter</h1>
+  <table>
+    <thead><tr><th style="width:19%">Chapter (page)</th><th style="width:41%">What it contains</th><th>Key items to remember</th></tr></thead>
+    <tbody>
+      <tr><td>Front matter (i–xi)</td><td>Declaration, certificate (HoD Boominathan P), acknowledgements, contents, lists, abbreviations, symbols, abstract.</td><td>Abstract now includes the FedProx sentence.</td></tr>
+      <tr><td>1 Introduction (1)</td><td>Background, motivation (base paper and its open problem), scope.</td><td>149 of 217 DIPG cases at ST, CG, SE; scope = 16 + 2 hospitals, 4 classes, Kaggle.</td></tr>
+      <tr><td>2 Project description (3)</td><td>Literature review (Table 2.1), research gap, objectives, problem statement, project plan (Table 2.2).</td><td>Ten papers; four gaps; phases 1–11 and their status.</td></tr>
+      <tr><td>3 Technical specification (7)</td><td>Functional and non-functional requirements, feasibility, hardware and software (Table 3.1).</td><td>Round under 200 s (measured ≈ 187 s); 6.55 GB memory; cost ₹0.</td></tr>
+      <tr><td>4 Design (9)</td><td>Architecture (Figs 4.1, 4.2), data-flow, use-case, class and sequence diagrams, design rationale.</td><td>Only parameters + one score leave a hospital; why each CBWA setting.</td></tr>
+      <tr><td>5 Methodology &amp; testing (16)</td><td>Data module (Table 5.1), model, local training, aggregation (Table 5.2), orchestration, evaluation, baselines; tests (Table 5.3).</td><td>Label mapping; 37,928,054 parameters; 6 unit tests; resume 120 → 200.</td></tr>
+      <tr><td>6 Demonstration (21)</td><td>Setup, flow, outputs (Figs 6.2–6.5), how to run it.</td><td>Seven patients; CBWA better Dice for all seven.</td></tr>
+      <tr><td>7 Results &amp; discussion (26)</td><td>Settings (7.1), main result with FedProx (7.2), significance (7.3), Phase 1 (7.4), comparisons (7.5–7.8), discussion, cost (7.9), summary.</td><td>Everything in Chapters 10–13 of this guide.</td></tr>
+      <tr><td>8 Conclusion (33)</td><td>Summary and five future-work items.</td><td>Seeds, baselines, ablation, ask authors about AU/TK, request TU.</td></tr>
+      <tr><td>9 References (34)</td><td>Eleven references.</td><td>–</td></tr>
+      <tr><td>Appendix A (35)</td><td>Sample code A.1–A.11: CBWA rule, FedAvg, round loop, local training, evaluation, two-GPU training, FedProx term, FedSat weights, demo, significance tests, unit tests.</td><td>Be able to point to A.1 (the CBWA function) and explain it line by line.</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ============================================================ 17 -->
+  <div class="chapter-num" style="margin-top:6mm">Chapter 17</div>
+  <h1>Where every number comes from</h1>
+  <table style="font-size:8pt">
+    <thead><tr><th style="width:30%">Number(s)</th><th style="width:38%">Source</th><th>Produced by</th></tr></thead>
+    <tbody>
+      <tr><td>Patients per hospital, train/validation split, type counts</td><td><code>federation.json</code> and each hospital's <code>meta.json</code>, built from the Hugging Face release</td><td><code>scripts/preprocess.py</code>, <code>scripts/build_federation_real.py</code></td></tr>
+      <tr><td>Label mapping 1 = EP … 4 = PA</td><td>Our counts matched to the base paper's totals (EP 210, DIPG 327, MB 596, PA 335)</td><td><code>scripts/preprocess.py</code></td></tr>
+      <tr><td>Phase 2 F1 and Dice (FedAvg, CBWA, FedProx)</td><td>Round-200 evaluation on Kaggle; FedProx's in <code>results/fedprox_pretrained200_final.json</code></td><td><code>src/train_pretrained_baselines.py</code></td></tr>
+      <tr><td>External Dice (FedAvg, CBWA), intervals, p-values, per-hospital and per-type results</td><td>Final models re-scored on the same patients (27 Oct 2026)</td><td><code>src/significance_tests.py</code></td></tr>
+      <tr><td>Base paper's released models on AU/TK</td><td>Their checkpoints <code>fl_end_weights.pth</code>, <code>cds_end_weights.pth</code></td><td><code>src/authors_models_eval.py</code></td></tr>
+      <tr><td>Base paper's published numbers (0.856/0.877, 0.818–0.860, 0.845, 0.818)</td><td>Lee et al. 2024</td><td>–</td></tr>
+      <tr><td>Other papers' numbers (FedProx +22, FedSat 84.02 → 90.70, …)</td><td>Each paper's own published results</td><td>–</td></tr>
+      <tr><td>Phase 1 results and curves</td><td><code>results/kaggle_output/*.json</code></td><td><code>src/train.py</code></td></tr>
+      <tr><td>AU probability check (0.247 / 0.116 / 0.219)</td><td>Phase 1 models</td><td><code>scripts/diagnose_external_site.py</code></td></tr>
+      <tr><td>Demo predictions, per-hospital CBWA weights</td><td>Final models</td><td><code>src/demo_inference.py</code></td></tr>
+      <tr><td>Four-hospital example (82.6% → 46.4% …)</td><td>CBWA function on example inputs</td><td><code>tests/test_cbwa.py</code></td></tr>
+      <tr><td>187 s per round, 6.55 GB, resume 120 → 200</td><td>Measured on Kaggle</td><td>Training logs</td></tr>
+      <tr><td>287/287 weights, 37,928,054 parameters</td><td>Model loading output</td><td>Training and demo logs</td></tr>
+      <tr><td>7.9 → 11.0 effective hospitals; 40.6% → 30.8%</td><td>CBWA formula applied to the per-hospital F1 values</td><td>Journal paper only</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ 18 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 18</div>
+  <h1>Fix before the review</h1>
+  <div class="callout fix"><span class="label">Fix before the review</span>
+    <ol>
+      <li><b>Slide 2</b> still shows the sample approval mail and the note "Replace the sample below with your guide's Review-3 approval mail (incl. Turnitin plagiarism % and AI score &lt; 25%), then delete this note." Insert the real mail and delete the note.</li>
+      <li><b>Already fixed in the deck:</b> slide 12 now says "same data split" instead of "seed"; the slide 15 speaker notes no longer say FedProx is running; slides 8 and 19 now describe a 12-page journal paper. <code>results/RESULTS.md</code> now gives the correct DIPG distribution.</li>
+    </ol>
+  </div>
+  <div class="callout careful"><span class="label">Be ready to explain</span>
+    <ul>
+      <li>11-to-1 (report, total patients) vs 14-to-1 (journal, training patients): both correct.</li>
+      <li>FedProx's better tumour-type F1 on all three test sets, and why the comparison is not clean.</li>
+      <li>Why the reported F1 is far below the base paper's 0.856.</li>
+      <li>That the federation was simulated on one machine.</li>
+      <li>That the "normal" output exists but no normal scans are in the data.</li>
+      <li>How sure the label mapping is (PA vs DIPG is the weakest point).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ 19 -->
+<section class="chapter newpage">
+  <div class="chapter-num">Chapter 19</div>
+  <h1>Likely questions and answers</h1>
+
+  <div class="qa"><div class="q">1. Explain your project in one minute.</div><p class="a">Children's posterior fossa tumours are rare and scans can't leave hospitals, so we use federated learning: each hospital trains a shared model locally and only the model is merged. The usual merge, FedAvg, lets big hospitals dominate. CBWA gives each hospital a say of √size × its update's validation F1, with a 1% floor and smoothing, plus a class-balanced loss. With the base paper's data, model and 200-round protocol, CBWA improved tumour outlines at every hospital, significantly, and matched the base paper's own federated model on outside hospitals.</p></div>
+
+  <div class="qa"><div class="q">2. Why not just pool all the scans in one place?</div><p class="a">Privacy law, ethics approvals and data-sharing agreements usually forbid moving patient scans. Federated learning moves only model numbers.</p></div>
+
+  <div class="qa"><div class="q">3. What exactly is wrong with FedAvg here?</div><p class="a">It weights by patient count. ST gets 23.5% of the say, KC 0.1%, and ST + SE together 40.6%. Hospitals that see rarer types are outvoted every round regardless of update quality.</p></div>
+
+  <div class="qa"><div class="q">4. Why the square root of size?</div><p class="a">Bigger hospitals' updates average over more patients, so they should still count more, but not linearly. √ shrinks the 197-to-1 range to about 14-to-1.</p></div>
+
+  <div class="qa"><div class="q">5. Why macro-F1 as the quality score?</div><p class="a">It averages over the tumour types present, so an update that also handles rarer types scores higher than one that only gets the common type right. It is computed on the hospital's own validation patients, so no data leaves the hospital.</p></div>
+
+  <div class="qa"><div class="q">6. Why ε = 0.05, a 1% floor and momentum 0.7? Did you tune them?</div><p class="a">ε keeps a zero-scoring hospital above zero, the floor guarantees everyone a say, momentum stops one noisy score swinging the model. They were set by this reasoning, not tuned on the test hospitals; an ablation is future work.</p></div>
+
+  <div class="qa"><div class="q">7. Is the comparison fair?</div><p class="a">FedAvg and CBWA share the model, data split, class-balanced loss, schedule and hardware; only the merging rule differs. Each was trained once, and training was not seeded, so multi-seed runs are the next step.</p></div>
+
+  <div class="qa"><div class="q">8. Is the improvement significant?</div><p class="a">For outlines, yes: Dice higher at all 16 hospitals (p &lt; 0.001) and for 240 of 251 patients. For tumour type, not yet: p = 0.53 across hospitals, 132 vs 134 patients correct.</p></div>
+
+  <div class="qa"><div class="q">9. FedProx has better F1 than CBWA. Doesn't that hurt your claim?</div><p class="a">Our claim is about segmentation, where CBWA is best on all three test sets. FedProx is better at naming type on all three, but it ran as published with the plain loss, so the difference mixes the loss and the merging rule, and we did not test it for significance. Natural next experiments: FedProx with the class-balanced loss, FedAvg with the plain loss (already implemented), and CBWA with a proximal term.</p></div>
+
+  <div class="qa"><div class="q">10. How many images did you use?</div><p class="a">1,091 3D MRI scans from 18 hospitals, one per patient, each 64 slices of 256 × 256 (69,824 slices). 840 for training, 215 for validation at the same 16 hospitals, 36 for external testing (AU 24, TK 12).</p></div>
+
+  <div class="qa"><div class="q">11. Where did the data come from?</div><p class="a">The base paper's public release, <code>edhlee/FLPedBrain-processed</code> on Hugging Face, with gated access approved by its authors; about 9.5 GB, already resampled to 64 × 256 × 256.</p></div>
+
+  <div class="qa"><div class="q">12. Did you train from scratch or use a pretrained model?</div><p class="a">Main study: the I3D encoder started from ImageNet + Kinetics pretrained weights (287/287 loaded), and all 37.9 million parameters were fine-tuned with federated training. Only the Phase 1 preliminary model was from scratch.</p></div>
+
+  <div class="qa"><div class="q">13. Why a video model for brain scans?</div><p class="a">A 3D scan is a stack of 64 slices, like a 64-frame clip; I3D learns patterns across slices. The base paper used it, and pretraining gives general visual features.</p></div>
+
+  <div class="qa"><div class="q">14. How did you know which label is which tumour?</div><p class="a">Codes were undocumented; class counts matched the base paper's published totals with ratios of 0.73–0.75 for all four types, and the order matched the paper's tables. The closest pair is PA vs DIPG.</p></div>
+
+  <div class="qa"><div class="q">15. What are AU and TK and why do they matter?</div><p class="a">Two outside hospitals (Westmead, Sydney; Tepecik, Izmir) that never took part in training. They show whether the model works at a new hospital. AU is all DIPG (24); TK has all four types (12).</p></div>
+
+  <div class="qa"><div class="q">16. Why is AU F1 exactly 0.884 for both methods?</div><p class="a">With one class, F1 = 2·TP / (2·TP + misses). Both got 19 of 24 right: 38 / 43 = 0.884. FedProx got 21: 0.933.</p></div>
+
+  <div class="qa"><div class="q">17. Your F1 is much lower than the base paper's 0.856. Why?</div><p class="a">Different measurement: we average macro-F1 over 16 hospitals with as few as 1–5 validation patients, on four types, single run, no augmentation, no normal controls; they used 19 hospitals and five classes. Not comparable.</p></div>
+
+  <div class="qa"><div class="q">18. How did you compare with the base paper fairly?</div><p class="a">We loaded their released federated and centralised models into our code and tested them on the same AU and TK patients. CBWA's outlines were statistically on par with their federated model (AU p = 0.10, TK p = 0.30).</p></div>
+
+  <div class="qa"><div class="q">19. Why is their centralised model perfect?</div><p class="a">We don't know. The release doesn't say whether AU and TK were excluded from its training, so we report it without interpreting it.</p></div>
+
+  <div class="qa"><div class="q">20. Does sending the F1 score leak private information?</div><p class="a">Only a little: it reveals how well the model fits that hospital's validation patients. Noise could be added (differential privacy); we did not study that.</p></div>
+
+  <div class="qa"><div class="q">21. How long did training take and what did it cost?</div><p class="a">About 187 s per round, about 9 hours per 200-round run, on Kaggle's free 2 × T4 GPUs: ₹0. Checkpoints every 20 rounds let runs survive session limits.</p></div>
+
+  <div class="qa"><div class="q">22. Was this a real federation?</div><p class="a">A simulated one on real multi-hospital data: all hospital folders were on one Kaggle machine, but each hospital's training read only its own folder.</p></div>
+
+  <div class="qa"><div class="q">23. Why no data augmentation?</div><p class="a">3D augmentation on the CPU was the main speed bottleneck on free hardware. It was removed for all methods equally, so the comparison stays fair.</p></div>
+
+  <div class="qa"><div class="q">24. What is TRL 4?</div><p class="a">Technology Readiness Level 4: validated in the lab, here on real retrospective multi-hospital data, but not yet tested in a clinical setting.</p></div>
+
+  <div class="qa"><div class="q">25. What would you do next?</div><p class="a">Three or more seeds per method; an ablation of CBWA's parts; a type-aware score to recover ependymoma; the queued baselines (FedSat, FedIIC, centralised, incremental); FedProx with the class-balanced loss; requesting the TU hospital and normal controls; a differentially private score.</p></div>
+</section>
+
+<!-- ============================================================ 20 -->
+<section class="chapter">
+  <div class="chapter-num">Chapter 20</div>
+  <h1>Glossary</h1>
+  <table>
+    <thead><tr><th style="width:24%">Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Aggregation</td><td>How the server merges the hospitals' updated models into one.</td></tr>
+      <tr><td>Bootstrap interval</td><td>Range of a difference found by re-drawing patients at random many times.</td></tr>
+      <tr><td>CBWA</td><td>Class-Balance-aware Weighted Aggregation: our method.</td></tr>
+      <tr><td>Centralised (CDS)</td><td>Training one model on all data pooled in one place; the upper bound FL is compared with.</td></tr>
+      <tr><td>Checkpoint</td><td>A saved copy of the model so training can resume after an interruption.</td></tr>
+      <tr><td>Class-balanced loss</td><td>A training penalty that counts rarer classes more (Cui et al., 2019).</td></tr>
+      <tr><td>Class imbalance</td><td>Some tumour types having far fewer examples than others, within or across hospitals.</td></tr>
+      <tr><td>Classification</td><td>Predicting the tumour type.</td></tr>
+      <tr><td>Client / site</td><td>A participating hospital.</td></tr>
+      <tr><td>Communication round</td><td>One cycle of send model → local training → send back → merge.</td></tr>
+      <tr><td>Cross-entropy (CE)</td><td>The standard loss for classification.</td></tr>
+      <tr><td>Dice</td><td>Overlap between predicted and true tumour outline; 1 = perfect.</td></tr>
+      <tr><td>Encoder / decoder</td><td>The part that reads the scan into features / the part that turns features back into a 3D mask.</td></tr>
+      <tr><td>Epoch</td><td>One pass through a hospital's training scans.</td></tr>
+      <tr><td>External (hold-out) hospital</td><td>A hospital never used in training, used only for testing (AU, TK).</td></tr>
+      <tr><td>F1 / macro-F1</td><td>Balance of finding cases and not raising false alarms / its average over tumour types.</td></tr>
+      <tr><td>FedAvg</td><td>Federated Averaging: merge by patient count.</td></tr>
+      <tr><td>FedProx</td><td>FedAvg plus a penalty that keeps local models close to the shared one (μ = 0.01).</td></tr>
+      <tr><td>FedSat, FedIIC</td><td>Published imbalance-aware FL methods; implemented here, runs queued.</td></tr>
+      <tr><td>Fine-tuning</td><td>Continuing to train a pretrained model on new data, here brain MRI.</td></tr>
+      <tr><td>fp16</td><td>Half-precision numbers, used for speed and memory.</td></tr>
+      <tr><td>I3D</td><td>Inflated 3D ConvNet: a 3D network originally for video.</td></tr>
+      <tr><td>IIL / CIIL</td><td>Institutional incremental learning: the model visits hospitals one after another (once / cyclically).</td></tr>
+      <tr><td>In-network</td><td>Validation patients of the 16 training hospitals.</td></tr>
+      <tr><td>Kinetics, ImageNet</td><td>Large public video and photo datasets used for pretraining.</td></tr>
+      <tr><td>McNemar test</td><td>Compares two models' right/wrong answers on the same patients.</td></tr>
+      <tr><td>Momentum (m = 0.7)</td><td>Smoothing of weights across rounds.</td></tr>
+      <tr><td>Non-IID</td><td>Hospitals' data differ in distribution (not identically distributed).</td></tr>
+      <tr><td>p-value</td><td>Chance of a difference this large if there were truly none; &lt; 0.05 = significant.</td></tr>
+      <tr><td>Parameters</td><td>The adjustable numbers inside the model (37.9 million here).</td></tr>
+      <tr><td>Pretrained</td><td>Already trained on another large dataset before our training.</td></tr>
+      <tr><td>Segmentation</td><td>Marking which voxels are tumour.</td></tr>
+      <tr><td>Seed</td><td>Starting value for random choices; fixing it makes runs repeatable.</td></tr>
+      <tr><td>Voxel</td><td>A 3D pixel.</td></tr>
+      <tr><td>Warm-up</td><td>Rounds 1–50 with only the two largest hospitals.</td></tr>
+      <tr><td>Wilcoxon signed-rank test</td><td>Checks whether paired differences consistently go one way.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</body>
+</html>

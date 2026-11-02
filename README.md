@@ -67,7 +67,7 @@ different local loss, so this comparison does not isolate the aggregation rule.
 
 ## Documents
 
-[`docs/`](docs) holds the Review-3 report, presentation and the IEEE-format journal paper draft.
+[`docs/`](docs) holds the Review-3 report, presentation and the 12-page IEEE-format journal paper (`CBWA_IEEE_Journal_Paper.pdf`, LaTeX source in [`docs/paper/`](docs/paper)). `FedCB_PedBrain_Explained.pdf` is a plain-language guide to the report and slides (source in [`docs/explainer/`](docs/explainer); rebuild with `node docs/explainer/build.js`).
 
 ## Preliminary results – from-scratch model, 50 rounds (Phase 1)
 
