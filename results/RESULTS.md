@@ -43,8 +43,8 @@ across all 5 classes — not just which class won.
 | Method  | Argmax winner            | Mean P(DIPG), the true class |
 |---------|---------------------------|-------------------------------|
 | FedAvg  | Mixed: MB 13, PA 9, DIPG 2| 0.247                          |
-| FedProx | MB 23/24, DIPG 0          | **0.116**                      |
-| CBWA    | MB 23/24, DIPG 0          | **0.219**                      |
+| FedProx | MB 23, PA 1, DIPG 0        | **0.116**                      |
+| CBWA    | MB 23, PA 1, DIPG 0        | **0.219**                      |
 
 Both FedProx and CBWA lose the argmax race to MB on AU — neither "wins" this
 site on the reported metric. But CBWA retains nearly twice the probability
