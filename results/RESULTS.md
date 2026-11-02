@@ -54,7 +54,8 @@ below baseline (0.116).
 
 ### A hypothesis, stated as a hypothesis
 
-DIPG is held by only 3 of 16 in-network sites (ST, PH, TM). FedProx's
+DIPG is concentrated at a few in-network sites: ST, CG and SE hold 149 of the
+217 in-network DIPG cases (10 of the 16 sites hold any). FedProx's
 proximal penalty pulls every client's local update back toward the current
 global average each round — a mechanism that, by construction, damps
 whatever is distinctive about a minority-holding site's update, which is
